@@ -375,6 +375,9 @@ class EditOrder extends Component
         DB::transaction(function(){
 
             $this->order = Order::query()->lockForUpdate()->findOrFail($this->order->id);
+            if (! $this->relaunch && $this->order->status === 'delivered') {
+                abort(409, 'Cette commande est déjà livrée. Ses articles ne peuvent plus être modifiés pour préserver le stock et l’historique.');
+            }
             if ($this->relaunch) {
                 abort_unless($this->order->status === 'canceled' || $this->order->partner_order_status === 'canceled', 409,
                     'Cette commande n’est plus annulée. Actualise la page avant de la relancer.');
@@ -492,6 +495,9 @@ class EditOrder extends Component
     private function authorizeOrder(Order $order): void
     {
         abort_unless(auth()->check() && in_array(auth()->user()->user_type, ['ADMINUSER', 'MNG', 'SCR', 'VDS', 'PT', 'CSA', 'CALLCENTER'], true), 403);
+        if (! $this->relaunch && $order->status === 'delivered') {
+            abort(409, 'Cette commande est déjà livrée. Ses articles ne peuvent plus être modifiés pour préserver le stock et l’historique.');
+        }
         if ($this->relaunch) {
             abort_unless($order->status === 'canceled' || $order->partner_order_status === 'canceled', 409,
                 'Seules les commandes annulées peuvent être relancées.');

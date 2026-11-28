@@ -35,7 +35,7 @@ class StockAdjustmentController extends Controller
     public function create(): View
     {
         return view('stocks.adjustments.create', [
-            'locations' => StockLocation::query()->where('is_active', true)->whereIn('type', ['warehouse', 'shop'])->orderBy('name')->get(['id', 'name', 'code']),
+            'locations' => StockLocation::query()->where('is_active', true)->whereIn('type', ['warehouse', 'shop', 'courier'])->orderBy('name')->get(['id', 'name', 'code']),
             'products' => Product::query()->orderBy('name')->get(['id', 'name', 'qt_initial', 'price_market']),
         ]);
     }
@@ -50,8 +50,8 @@ class StockAdjustmentController extends Controller
             'reason' => ['required', 'string', 'min:5', 'max:3000'],
         ]);
         $location = StockLocation::query()->findOrFail($data['location_id']);
-        if (! $location->is_active || ! in_array($location->type, ['warehouse', 'shop'], true)) {
-            throw ValidationException::withMessages(['location_id' => 'Choisis un entrepôt ou une boutique active.']);
+        if (! $location->is_active || ! in_array($location->type, ['warehouse', 'shop', 'courier'], true)) {
+            throw ValidationException::withMessages(['location_id' => 'Choisis un entrepôt, une boutique ou un stock livreur actif.']);
         }
 
         $rules = $settings->rules();

@@ -151,8 +151,9 @@ class CourierConsignmentService
             if ($close) {
                 $returnLines = [];
                 foreach ($lines as $line) {
-                    // The just-submitted return quantity is all remaining assigned stock.
-                    $qty = (float) $line->quantity_returned - (float) $line->quantity_sold;
+                    // quantity_returned is the physical remainder declared at closing.
+                    // Sales were already removed from courier stock when each order was delivered.
+                    $qty = (float) $line->quantity_returned;
                     if ($qty > 0) $returnLines[] = ['line' => $line, 'quantity' => $qty];
                 }
                 if ($returnLines) {
