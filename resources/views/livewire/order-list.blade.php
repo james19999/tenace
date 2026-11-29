@@ -472,7 +472,15 @@
                                 <div class="mt-2 pt-2 border-top d-flex justify-content-between align-items-center">
                                     <span class="text-muted small">Statut actuel :</span>
                                     @if ($order->status == 'ordered')
-                                        <span class="badge badge-warning px-2 py-1 font-weight-bold">En cours</span>
+                                        @if ($order->date_order && \Carbon\Carbon::parse($order->date_order)->startOfDay()->gt(today()))
+                                            <span class="badge badge-warning text-dark px-2 py-1 font-weight-bold" title="Cette commande pourra être traitée à partir de cette date.">
+                                                Planifiée · {{ \Carbon\Carbon::parse($order->date_order)->format('d/m/Y') }}
+                                            </span>
+                                        @elseif ($order->delivery_waiting)
+                                            <span class="badge badge-info px-2 py-1 font-weight-bold">En attente</span>
+                                        @else
+                                            <span class="badge badge-warning px-2 py-1 font-weight-bold">En cours</span>
+                                        @endif
                                     @elseif ($order->status == 'delivered')
                                         <span class="badge badge-success px-2 py-1 font-weight-bold">Terminé</span>
                                     @elseif ($order->status == 'canceled')
