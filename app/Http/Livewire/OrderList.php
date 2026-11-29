@@ -114,11 +114,14 @@ public function assignOrder()
 
     $this->selectedOrderId = $order->id;
 
-    $date = \Carbon\Carbon::parse($order->date_order);
-    $datetime = \Carbon\Carbon::parse($order->time);
-
-    $this->editDate = $date->format('Y-m-d');
-    $this->editTime = $datetime->format('H:i');
+    $dateValue = trim((string) $order->date_order);
+    $timeValue = trim((string) $order->time);
+    $this->editDate = preg_match('/^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?$/', $dateValue)
+        ? Carbon::parse($dateValue)->format('Y-m-d')
+        : now()->format('Y-m-d');
+    $this->editTime = preg_match('/^\d{2}:\d{2}(?::\d{2})?$/', $timeValue)
+        ? substr($timeValue, 0, 5)
+        : now()->format('H:i');
 
     $this->showEditModal = true;
 }

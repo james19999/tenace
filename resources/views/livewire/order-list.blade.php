@@ -269,6 +269,17 @@
             @php
                 // `montant` is the final amount due (discounted items + delivery).
                 // `paid_amount` alone represents money already received.
+                $dateOrderValue = trim((string) $order->date_order);
+                $timeOrderValue = trim((string) $order->time);
+                $orderDate = preg_match('/^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?$/', $dateOrderValue)
+                    ? \Carbon\Carbon::parse($dateOrderValue)
+                    : null;
+                $orderTime = preg_match('/^\d{2}:\d{2}(?::\d{2})?$/', $timeOrderValue)
+                    ? substr($timeOrderValue, 0, 5)
+                    : null;
+                $isScheduledOrder = $order->status === 'ordered'
+                    && $orderDate
+                    && $orderDate->copy()->startOfDay()->gt(today());
                 $orderAmountDue = (float) ($order->montant ?? ((float) ($order->total ?? 0) + (float) ($order->tax ?? 0)));
                 $orderPaidAmount = $order->paid_amount;
                 $orderRemainingAmount = $orderPaidAmount === null
@@ -329,10 +340,10 @@
                             </small>
                             <div class="pill-badge pill-time font-weight-bold mt-1" style="font-size: 13px;">
                                 <i class="material-icons f-16 mr-1" style="vertical-align: middle;">calendar_today</i>
-                                {{ \Carbon\Carbon::parse($order->date_order)->format('d/m/Y') }}
+                                {{ $orderDate?->format('d/m/Y') ?? 'À confirmer' }}
                                 <span class="mx-1 text-muted">à</span>
                                 <i class="material-icons f-16 mr-1" style="vertical-align: middle;">schedule</i>
-                                {{ \Carbon\Carbon::parse($order->time)->format('H:i') }}
+                                {{ $orderTime ?? 'À confirmer' }}
                             </div>
                         </div>
 
@@ -472,9 +483,9 @@
                                 <div class="mt-2 pt-2 border-top d-flex justify-content-between align-items-center">
                                     <span class="text-muted small">Statut actuel :</span>
                                     @if ($order->status == 'ordered')
-                                        @if ($order->date_order && \Carbon\Carbon::parse($order->date_order)->startOfDay()->gt(today()))
+                                        @if ($isScheduledOrder)
                                             <span class="badge badge-warning text-dark px-2 py-1 font-weight-bold" title="Cette commande pourra être traitée à partir de cette date.">
-                                                Planifiée · {{ \Carbon\Carbon::parse($order->date_order)->format('d/m/Y') }}
+                                                Planifiée · {{ $orderDate->format('d/m/Y') }}
                                             </span>
                                         @elseif ($order->delivery_waiting)
                                             <span class="badge badge-info px-2 py-1 font-weight-bold">En attente</span>
