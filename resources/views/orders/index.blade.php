@@ -27,6 +27,9 @@
             @if (Session::has('messages'))
                 <div class="alert alert-success orders-alert"><strong>{{ session('messages') }}</strong></div>
             @endif
+            @if (Session::has('order_notice'))
+                <div class="alert alert-warning orders-alert" role="status"><strong>{{ session('order_notice') }}</strong></div>
+            @endif
 
             <div class="orders-board">
                 <div class="orders-board-top">

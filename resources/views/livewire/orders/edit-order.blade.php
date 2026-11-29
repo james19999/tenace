@@ -113,12 +113,12 @@
             @if($relaunch)
                 <div class="oe-field"><label for="relaunch-date">Date de remise en circulation</label><input id="relaunch-date" type="date" class="form-control" wire:model="relaunchDate"></div>
                 <div class="oe-field"><label for="relaunch-time">Heure souhaitée</label><input id="relaunch-time" type="time" class="form-control" wire:model="relaunchTime"></div>
-                <div class="oe-field oe-field-wide"><small class="oe-help">Après enregistrement, la commande sera publiée pour tous les livreurs; aucun ne sera affecté automatiquement. Les paiements remboursés lors de l’annulation restent annulés.</small></div>
                 @if($suggestedCourierName)
-                    <div class="oe-field oe-field-wide"><div class="oe-courier-suggestion"><span class="material-icons" aria-hidden="true">person_search</span><div><strong>Livreur à considérer</strong><small>{{ $suggestedCourierName }}@if($suggestedCourierPhone) · {{ $suggestedCourierPhone }}@endif a demandé l’annulation de cette commande. Tu peux le recontacter ou choisir un autre livreur; la commande restera publique après relance.</small></div></div></div>
+                    <div class="oe-field oe-field-wide"><div class="oe-courier-suggestion"><span class="material-icons" aria-hidden="true">person_search</span><div><strong>Livreur proposé automatiquement</strong><small>{{ $suggestedCourierName }}@if($suggestedCourierPhone) · {{ $suggestedCourierPhone }}@endif avait demandé l’annulation. Il est sélectionné par défaut ; tu peux choisir un autre livreur avant la relance.</small></div></div></div>
                 @else
-                    <div class="oe-field oe-field-wide"><small class="oe-help">Aucun livreur précédent n’a pu être retrouvé. La commande sera publiée à tous les livreurs après relance.</small></div>
+                    <div class="oe-field oe-field-wide"><small class="oe-help">Aucun livreur précédent n’a pu être retrouvé. Choisis le livreur qui recevra la commande relancée.</small></div>
                 @endif
+                <div class="oe-field oe-field-wide"><label for="relaunch-courier">Livreur qui recevra la commande</label><select id="relaunch-courier" class="form-control @error('relaunchCourierId') is-invalid @enderror" wire:model="relaunchCourierId" required><option value="">Choisir un livreur actif</option>@foreach($availableCouriers as $courier)<option value="{{ $courier['id'] }}">{{ $courier['name'] }}@if($courier['phone']) · {{ $courier['phone'] }}@endif</option>@endforeach</select>@error('relaunchCourierId') <span class="oe-validation">{{ $message }}</span> @enderror<small class="oe-help">Après l’enregistrement, la commande sera attribuée au livreur sélectionné. Les paiements remboursés lors de l’annulation restent annulés.</small></div>
             @endif
             <div class="oe-field oe-field-wide">
                 <label for="edit-delivery-address">Adresse de livraison</label>

@@ -18,6 +18,11 @@ class CourierWeeklyBonusController extends Controller
     {
         $weekStart = $request->query('week');
         $week = $weekStart ? DB::table('courier_bonus_weeks')->where('week_start', $weekStart)->first() : DB::table('courier_bonus_weeks')->latest('week_start')->first();
+        $suggestedWeekStart = $week
+            ? Carbon::parse($week->week_end)->next(Carbon::MONDAY)->toDateString()
+            : now()->startOfWeek(Carbon::MONDAY)->toDateString();
+        $suggestedWeekEnd = Carbon::parse($suggestedWeekStart)->addDays(5)->toDateString();
+        $periodDays = $week ? Carbon::parse($week->week_start)->diffInDays(Carbon::parse($week->week_end)) + 1 : 0;
         $weeks = DB::table('courier_bonus_weeks')->orderByDesc('week_start')->limit(30)->get();
         $courierSearch = trim((string) $request->query('courier_search', ''));
         $courierTotal = User::query()->where('user_type', User::ROLE_LIVREUR)->where('active', true)->count();
@@ -45,6 +50,11 @@ class CourierWeeklyBonusController extends Controller
         $isLocked = $week && in_array($week->status, ['manager_validated', 'approved'], true);
         $periodSnapshot = $week && $week->result_snapshot ? (json_decode($week->result_snapshot, true) ?: []) : [];
         $lockedTotal = $isLocked ? (int) $savedAwards->sum('total_amount') : ($result['distributed'] ?? 0);
+        $professionalismRedistributed = $isLocked
+            ? (array_key_exists('professionalism_redistributed', $periodSnapshot)
+                ? (bool) $periodSnapshot['professionalism_redistributed']
+                : $savedAwards->every(fn ($award) => (int) (json_decode($award->snapshot, true)['points']['professionalism'] ?? 0) <= 0))
+            : ! in_array('professionalism', $result['active_criteria'] ?? [], true);
         $lockedDeliveryIds = $isLocked ? $savedAwards->flatMap(fn ($award) => (json_decode($award->snapshot, true)['points']['orders'] ?? []))->unique() : collect();
         $displayRows = $isLocked
             ? $savedAwards->map(function ($award): array {
@@ -73,20 +83,23 @@ class CourierWeeklyBonusController extends Controller
             )->count()
             : 0;
 
-        return view('courier-bonuses.index', compact('week', 'weeks', 'couriers', 'courierTotal', 'courierSearch', 'ratings', 'result', 'audits', 'savedAwards', 'isLocked', 'lockedTotal', 'lockedDeliveryIds', 'resultPage', 'ineligibleOrders', 'ontimeCount', 'deliveredCount', 'periodSnapshot', 'autoPresence', 'pendingPayoutCount'));
+        return view('courier-bonuses.index', compact('week', 'weeks', 'suggestedWeekStart', 'suggestedWeekEnd', 'periodDays', 'couriers', 'courierTotal', 'courierSearch', 'ratings', 'result', 'audits', 'savedAwards', 'isLocked', 'lockedTotal', 'lockedDeliveryIds', 'resultPage', 'ineligibleOrders', 'ontimeCount', 'deliveredCount', 'periodSnapshot', 'professionalismRedistributed', 'autoPresence', 'pendingPayoutCount'));
     }
 
     public function storeWeek(Request $request)
     {
-        $data = $request->validate(['week_start' => ['required', 'date'], 'budget' => ['required', 'integer', 'min:0', 'max:15000']]);
+        $data = $request->validate([
+            'week_start' => ['required', 'date'],
+            'week_end' => ['required', 'date', 'after_or_equal:week_start'],
+            'budget' => ['required', 'integer', 'min:0', 'max:15000'],
+        ]);
         $start = Carbon::parse($data['week_start'])->startOfDay();
-        abort_unless($start->isMonday(), 422, 'La semaine de prime doit commencer un lundi.');
-        $end = $start->copy()->addDays(5);
+        $end = Carbon::parse($data['week_end'])->startOfDay();
         $existing = DB::table('courier_bonus_weeks')->where('week_start', $start->toDateString())->first();
-        if ($existing) return redirect()->route('courier-bonuses.index', ['week' => $start->toDateString()])->with('success', 'Cette semaine existe déjà.');
+        if ($existing) return redirect()->route('courier-bonuses.index', ['week' => $start->toDateString()])->with('success', 'Une période de primes commence déjà à cette date.');
         $id = DB::table('courier_bonus_weeks')->insertGetId(['week_start' => $start->toDateString(), 'week_end' => $end->toDateString(), 'budget' => $data['budget'], 'created_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
         $this->audit($id, 'week_created', 'Création de la semaine de primes.', null, ['budget' => $data['budget']]);
-        return redirect()->route('courier-bonuses.index', ['week' => $start->toDateString()])->with('success', 'Semaine créée. Renseigne les présences et les notes avant validation.');
+        return redirect()->route('courier-bonuses.index', ['week' => $start->toDateString()])->with('success', 'Semaine créée. Les présences sont calculées depuis les livraisons ; le responsable peut saisir les notes de professionnalisme.');
     }
 
     public function saveInputs(Request $request, int $week)
@@ -133,12 +146,8 @@ class CourierWeeklyBonusController extends Controller
         $period = $this->editableWeek($week);
         if (Carbon::parse($period->week_end)->endOfDay()->isFuture()) {
             throw ValidationException::withMessages([
-                'week' => 'La semaine de primes est encore en cours. Tu pourras la soumettre à la Direction Générale après le samedi, lorsque les évaluations des livreurs seront renseignées.',
+                'week' => 'La période de primes est encore en cours. Tu pourras la soumettre à la Direction Générale après sa date de fin, lorsque les livraisons de la période seront terminées.',
             ]);
-        }
-        $couriers = User::query()->where('user_type', User::ROLE_LIVREUR)->where('active', true)->get();
-        foreach ($couriers as $courier) {
-            abort_unless(DB::table('courier_bonus_ratings')->where('week_id', $period->id)->where('courier_id', $courier->id)->exists(), 422, 'Il manque l’évaluation de professionnalisme de '.$courier->name.'.');
         }
         $result = $calculator->calculate($period);
         $allDelivered = $calculator->deliveredOrders($period);
@@ -151,7 +160,13 @@ class CourierWeeklyBonusController extends Controller
             if ((int) $order->paid_amount < $due || $confirmed < $due) $issues[] = 'encaissement incomplet';
             return ['code' => $order->code, 'courier' => $order->user?->name ?? 'Livreur inconnu', 'reason' => implode(' · ', $issues)];
         })->values()->all();
-        $snapshot = ['delivered_count' => $allDelivered->count(), 'eligible_count' => $result['orders']->count(), 'ineligible_orders' => $excluded];
+        $snapshot = [
+            'delivered_count' => $allDelivered->count(),
+            'eligible_count' => $result['orders']->count(),
+            'ineligible_orders' => $excluded,
+            'active_criteria' => $result['active_criteria'],
+            'professionalism_redistributed' => ! in_array('professionalism', $result['active_criteria'], true),
+        ];
         $previousAwards = DB::table('courier_bonus_awards')->where('week_id', $period->id)->get()->map(fn ($award) => ['courier' => $award->courier_name, 'productivity' => $award->productivity_amount, 'speed' => $award->speed_amount, 'presence' => $award->presence_amount, 'professionalism' => $award->professionalism_amount, 'total' => $award->total_amount])->all();
         $newAwards = collect($result['awards'])->map(function ($amounts, $courierId) use ($result): array {
             return ['courier' => $result['points'][$courierId]['courier']->name, ...$amounts, 'total' => array_sum($amounts)];

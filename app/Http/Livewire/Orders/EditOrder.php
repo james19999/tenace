@@ -3,6 +3,7 @@
 namespace App\Http\Livewire\Orders;
 
 use App\Models\Product;
+use App\Models\User;
 use Livewire\Component;
 use App\Models\Orders\Order;
 use App\Models\Orders\OrderItem;
@@ -35,17 +36,31 @@ class EditOrder extends Component
     public $relaunchTime = '';
     public $suggestedCourierName = null;
     public $suggestedCourierPhone = null;
+    public $relaunchCourierId = null;
+    public array $availableCouriers = [];
 
 
     public function mount(Order $order)
     {
         $this->relaunch = request()->boolean('relaunch');
         $this->authorizeOrder($order);
+        if (! $this->relaunch && $order->status === 'delivered') {
+            session()->flash('order_notice', 'Cette commande est déjà livrée. Tu peux consulter son détail dans l’historique ; ses articles ne sont plus modifiables.');
+            $this->redirectRoute('order');
+            return;
+        }
         $this->order = $order;
         if ($this->relaunch) {
             $previousCourier = $order->latestCancellationRequest()->with('courier')->first()?->courier ?? $order->user;
             $this->suggestedCourierName = $previousCourier?->name;
             $this->suggestedCourierPhone = $previousCourier?->phone;
+            $this->availableCouriers = User::query()->where('user_type', User::ROLE_LIVREUR)->where('active', true)
+                ->orderBy('name')->get(['id', 'name', 'phone'])->map(fn (User $courier): array => [
+                    'id' => (int) $courier->id, 'name' => $courier->name, 'phone' => $courier->phone,
+                ])->all();
+            if ($previousCourier && collect($this->availableCouriers)->contains(fn (array $courier): bool => $courier['id'] === (int) $previousCourier->id)) {
+                $this->relaunchCourierId = (int) $previousCourier->id;
+            }
         }
         $this->relaunchDate = (string) ($order->date_order ?: now()->toDateString());
         $this->relaunchTime = (string) ($order->time ?: now()->format('H:i'));
@@ -100,6 +115,9 @@ class EditOrder extends Component
             ->join('stock_movements as sm', 'sm.id', '=', 'sml.movement_id')
             ->where('sm.status', 'posted')->where('sml.location_id', $salesLocationId)
             ->select('sml.product_id')->selectRaw('SUM(sml.quantity_delta) as quantity')->groupBy('sml.product_id');
+        $availableShopProductIds = $salesLocationId
+            ? (clone $shopStock)->havingRaw('SUM(sml.quantity_delta) > 0')->pluck('sml.product_id')
+            : collect();
 
         $this->products = Product::where(function($query){
 
@@ -107,7 +125,7 @@ class EditOrder extends Component
                       ;
 
             })
-            ->when($salesLocationId, fn ($query) => $query->whereIn('id', (clone $shopStock)->havingRaw('SUM(sml.quantity_delta) > 0')),
+            ->when($salesLocationId, fn ($query) => $query->whereIn('id', $availableShopProductIds),
                 fn ($query) => $query->where('qt_initial','>',0))
             ->limit(10)
             ->get();
@@ -341,6 +359,11 @@ class EditOrder extends Component
     public function save()
     {
         $this->authorizeOrder($this->order);
+        if (! $this->relaunch && $this->order->status === 'delivered') {
+            session()->flash('order_notice', 'Cette commande est déjà livrée. Tu peux consulter son détail dans l’historique ; ses articles ne sont plus modifiables.');
+            $this->redirectRoute('order');
+            return;
+        }
         $this->calcul();
 
 
@@ -355,8 +378,18 @@ class EditOrder extends Component
             'deliveryPhone' => 'nullable|string|max:50',
             'relaunchDate' => $this->relaunch ? 'required|date' : 'nullable|date',
             'relaunchTime' => $this->relaunch ? 'required|date_format:H:i' : 'nullable|date_format:H:i',
+            'relaunchCourierId' => $this->relaunch ? ['required', 'integer'] : ['nullable'],
 
         ]);
+
+        $relaunchCourier = null;
+        if ($this->relaunch) {
+            $relaunchCourier = User::query()->whereKey($this->relaunchCourierId)
+                ->where('user_type', User::ROLE_LIVREUR)->where('active', true)->first();
+            if (! $relaunchCourier) {
+                throw ValidationException::withMessages(['relaunchCourierId' => 'Choisis un livreur actif pour réattribuer cette commande.']);
+            }
+        }
 
         if ($this->order->is_wholesale && ! collect($this->items)->contains(function (array $item): bool {
             $product = Product::query()->with('quantityPriceTiers')->find($item['product_id']);
@@ -372,11 +405,11 @@ class EditOrder extends Component
 
 
 
-        DB::transaction(function(){
+        $saved = DB::transaction(function() use ($relaunchCourier){
 
             $this->order = Order::query()->lockForUpdate()->findOrFail($this->order->id);
             if (! $this->relaunch && $this->order->status === 'delivered') {
-                abort(409, 'Cette commande est déjà livrée. Ses articles ne peuvent plus être modifiés pour préserver le stock et l’historique.');
+                return false;
             }
             if ($this->relaunch) {
                 abort_unless($this->order->status === 'canceled' || $this->order->partner_order_status === 'canceled', 409,
@@ -409,12 +442,12 @@ class EditOrder extends Component
                 $refundedAmount = (int) $this->order->payments()->where('status', 'refunded')->sum('amount');
                 $this->order->status = 'ordered';
                 $this->order->partner_order_status = $this->order->partner_id ? 'ready_for_courier' : $this->order->partner_order_status;
-                $this->order->user_id = null;
-                $this->order->status_order = false;
-                $this->order->take = false;
+                $this->order->user_id = (string) $relaunchCourier->id;
+                $this->order->status_order = true;
+                $this->order->take = true;
                 $this->order->brouillon = false;
                 $this->order->delivery_waiting = false;
-                $this->order->assigned_at = null;
+                $this->order->assigned_at = now();
                 $this->order->courier_departed_at = null;
                 $this->order->delivered_at = null;
                 $this->order->paid_amount = max(0, (int) $this->order->paid_amount - $refundedAmount);
@@ -457,9 +490,14 @@ class EditOrder extends Component
 
             }
 
-
-
+            return true;
         });
+
+        if (! $saved) {
+            session()->flash('order_notice', 'Cette commande vient d’être livrée. Ses articles n’ont pas été modifiés.');
+            $this->redirectRoute('order');
+            return;
+        }
 
 
 
@@ -495,9 +533,6 @@ class EditOrder extends Component
     private function authorizeOrder(Order $order): void
     {
         abort_unless(auth()->check() && in_array(auth()->user()->user_type, ['ADMINUSER', 'MNG', 'SCR', 'VDS', 'PT', 'CSA', 'CALLCENTER'], true), 403);
-        if (! $this->relaunch && $order->status === 'delivered') {
-            abort(409, 'Cette commande est déjà livrée. Ses articles ne peuvent plus être modifiés pour préserver le stock et l’historique.');
-        }
         if ($this->relaunch) {
             abort_unless($order->status === 'canceled' || $order->partner_order_status === 'canceled', 409,
                 'Seules les commandes annulées peuvent être relancées.');
