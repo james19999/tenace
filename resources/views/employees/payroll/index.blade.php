@@ -63,9 +63,9 @@
 
                 @if($period->payments->isNotEmpty() || $period->staffAdvances->isNotEmpty())
                     <div class="table-responsive ep-payments"><table class="table"><thead><tr><th>Date</th><th>Opération</th><th>Référence</th><th>Enregistré par</th><th class="text-right">Montant</th><th></th></tr></thead><tbody>
-                        @foreach($period->payments->where('kind','salary') as $payment)<tr><td>{{ $payment->paid_at?->format('d/m/Y') }}</td><td>Versement de salaire @if($payment->loan_deduction_amount > 0)<small>Retenue prêt : {{ number_format($payment->loan_deduction_amount,0,',',' ') }} F</small>@endif</td><td>{{ $payment->payment_reference ?: $payment->reference }}</td><td>{{ $payment->payer?->name ?? '—' }}</td><td class="text-right font-weight-bold">Net remis : {{ number_format($payment->net_amount ?? $payment->amount,0,',',' ') }} F<small>Salaire brut : {{ number_format($payment->amount,0,',',' ') }} F</small></td><td><a class="btn btn-sm btn-outline-primary" href="{{ route('employees.payroll.payments.voucher',$payment) }}">Voir le bon</a></td></tr>@endforeach
-                        @foreach($legacyUnlinkedAdvances as $payment)<tr><td>{{ $payment->paid_at?->format('d/m/Y') }}</td><td>Avance sur salaire</td><td>{{ $payment->payment_reference ?: $payment->reference }}</td><td>{{ $payment->payer?->name ?? '—' }}</td><td class="text-right font-weight-bold">{{ number_format($payment->amount,0,',',' ') }} F</td><td><a class="btn btn-sm btn-outline-primary" href="{{ route('employees.payroll.payments.voucher',$payment) }}">Voir le bon</a></td></tr>@endforeach
-                        @foreach($period->staffAdvances as $advance)<tr><td>{{ $advance->granted_on->format('d/m/Y') }}</td><td>Avance sur salaire · {{ $advance->voided_at ? 'annulée' : 'validée' }}@if($advance->voided_at)<small class="d-block">Correction le {{ $advance->voided_at->format('d/m/Y') }} · {{ $advance->void_reason }}</small>@endif</td><td>{{ $advance->reference }}</td><td>{{ $advance->creator?->name ?? $advance->employeePayrollPayment?->payer?->name ?? '—' }}</td><td class="text-right font-weight-bold">{{ number_format($advance->amount,0,',',' ') }} F</td><td>@if($advance->financeExpensePayment?->expense)<a class="btn btn-sm btn-outline-primary" href="{{ route('finance.expenses.show',$advance->financeExpensePayment->expense) }}">Voir la demande</a>@elseif($advance->employeePayrollPayment)<a class="btn btn-sm btn-outline-primary" href="{{ route('employees.payroll.payments.voucher',$advance->employeePayrollPayment) }}">Voir le bon</a>@endif @if(auth()->user()->isAdmin() && !$advance->voided_at)<form method="POST" action="{{ route('finance.management.advances.cancel',$advance) }}" class="mt-2" data-app-confirm-title="Annuler cette avance ?" data-app-confirm-message="Vérifie que les fonds ont été rendus à la caisse générale. Le motif sera conservé dans l’historique." data-app-confirm-label="Annuler l’avance" data-app-confirm-variant="danger">@csrf<label class="small d-block"><input type="checkbox" name="cash_returned" value="1" required> Les fonds ont été rendus à la caisse</label><label class="small d-block">Motif de correction<input class="form-control form-control-sm" name="reason" minlength="5" maxlength="2000" required placeholder="Ex. double enregistrement par erreur"></label><button class="btn btn-sm btn-outline-danger mt-1">Annuler cette avance</button></form>@endif</td></tr>@endforeach
+                        @foreach($period->payments->where('kind','salary') as $payment)<tr><td data-label="Date">{{ $payment->paid_at?->format('d/m/Y') }}</td><td data-label="Opération">Versement de salaire @if($payment->loan_deduction_amount > 0)<small>Retenue prêt : {{ number_format($payment->loan_deduction_amount,0,',',' ') }} F</small>@endif</td><td data-label="Référence">{{ $payment->payment_reference ?: $payment->reference }}</td><td data-label="Enregistré par">{{ $payment->payer?->name ?? '—' }}</td><td data-label="Montant" class="text-right font-weight-bold">Net remis : {{ number_format($payment->net_amount ?? $payment->amount,0,',',' ') }} F<small>Salaire brut : {{ number_format($payment->amount,0,',',' ') }} F</small></td><td data-label="Bon"><a class="btn btn-sm btn-outline-primary" href="{{ route('employees.payroll.payments.voucher',$payment) }}">Voir le bon</a></td></tr>@endforeach
+                        @foreach($legacyUnlinkedAdvances as $payment)<tr><td data-label="Date">{{ $payment->paid_at?->format('d/m/Y') }}</td><td data-label="Opération">Avance sur salaire</td><td data-label="Référence">{{ $payment->payment_reference ?: $payment->reference }}</td><td data-label="Enregistré par">{{ $payment->payer?->name ?? '—' }}</td><td data-label="Montant" class="text-right font-weight-bold">{{ number_format($payment->amount,0,',',' ') }} F</td><td data-label="Bon"><a class="btn btn-sm btn-outline-primary" href="{{ route('employees.payroll.payments.voucher',$payment) }}">Voir le bon</a></td></tr>@endforeach
+                        @foreach($period->staffAdvances as $advance)<tr><td data-label="Date">{{ $advance->granted_on->format('d/m/Y') }}</td><td data-label="Opération">Avance sur salaire · {{ $advance->voided_at ? 'annulée' : 'validée' }}@if($advance->voided_at)<small class="d-block">Correction le {{ $advance->voided_at->format('d/m/Y') }} · {{ $advance->void_reason }}</small>@endif</td><td data-label="Référence">{{ $advance->reference }}</td><td data-label="Enregistré par">{{ $advance->creator?->name ?? $advance->employeePayrollPayment?->payer?->name ?? '—' }}</td><td data-label="Montant" class="text-right font-weight-bold">{{ number_format($advance->amount,0,',',' ') }} F</td><td data-label="Actions">@if($advance->financeExpensePayment?->expense)<a class="btn btn-sm btn-outline-primary" href="{{ route('finance.expenses.show',$advance->financeExpensePayment->expense) }}">Voir la demande</a>@elseif($advance->employeePayrollPayment)<a class="btn btn-sm btn-outline-primary" href="{{ route('employees.payroll.payments.voucher',$advance->employeePayrollPayment) }}">Voir le bon</a>@endif @if(auth()->user()->isAdmin() && !$advance->voided_at)<form method="POST" action="{{ route('finance.management.advances.cancel',$advance) }}" class="mt-2" data-app-confirm-title="Annuler cette avance ?" data-app-confirm-message="Vérifie que les fonds ont été rendus à la caisse générale. Le motif sera conservé dans l’historique." data-app-confirm-label="Annuler l’avance" data-app-confirm-variant="danger">@csrf<label class="small d-block"><input type="checkbox" name="cash_returned" value="1" required> Les fonds ont été rendus à la caisse</label><label class="small d-block">Motif de correction<input class="form-control form-control-sm" name="reason" minlength="5" maxlength="2000" required placeholder="Ex. double enregistrement par erreur"></label><button class="btn btn-sm btn-outline-danger mt-1">Annuler cette avance</button></form>@endif</td></tr>@endforeach
                     </tbody></table></div>
                 @endif
 
@@ -237,5 +237,109 @@ document.querySelectorAll('.js-net-salary').forEach(function (input) {
 .ep-availability-form .btn{white-space:normal}
 @media(max-width:900px){.ep-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.ep-loan-overview{padding:13px}.ep-loan-overview>header,.ep-loan-preview-row{align-items:flex-start;flex-direction:column}.ep-loan-overview header>strong{text-align:left}.ep-loan-overview-list article{align-items:flex-start}.ep-loan-preview-values{width:100%;text-align:left}.ep-loan-preview-values b{float:right}.ep-preview-net-total{text-align:right;max-width:55%}.ep-availability-form{align-items:stretch;flex-direction:column}.ep-availability-form .btn{width:100%}.ep-salary-breakdown{grid-template-columns:1fr}.ep-salary-breakdown .ep-breakdown-net{grid-column:auto}}
+</style>
+<style>
+.employee-payroll{box-sizing:border-box;width:100%;max-width:1360px;margin-inline:auto;padding:clamp(14px,2.2vw,30px);overflow-x:clip}
+.employee-payroll *{min-width:0}
+.ep-heading{align-items:stretch;margin:16px 0 20px}
+.ep-heading>div:first-child{align-self:center;min-width:0}
+.ep-current-salary{min-width:min(260px,34%);align-content:center}
+.ep-heading h1{line-height:1.12;letter-spacing:-.025em}
+.ep-heading p{max-width:680px;line-height:1.55}
+.ep-guidance{border-left:4px solid var(--app-primary);border-radius:var(--app-radius);line-height:1.5}
+.ep-period-card{min-width:0;overflow:hidden;padding:clamp(15px,2vw,24px);box-shadow:0 5px 18px rgba(24,32,45,.035)}
+.ep-period-heading{padding-bottom:12px;border-bottom:1px solid color-mix(in srgb,var(--app-text) 9%,var(--app-surface))}
+.ep-period-heading h2{font-size:clamp(18px,2vw,22px)}
+.ep-summary{grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:9px}
+.ep-summary>div{min-height:92px;align-content:start;padding:13px}
+.ep-summary span{min-height:0;line-height:1.35}
+.ep-summary strong{overflow-wrap:anywhere;line-height:1.25}
+.ep-summary small{line-height:1.4}
+.ep-payments{max-width:100%;overflow-x:auto;border:1px solid color-mix(in srgb,var(--app-text) 10%,var(--app-surface));-webkit-overflow-scrolling:touch}
+.ep-payments .table{min-width:820px;border:0}
+.ep-payments .table thead th{padding:10px;font-size:11px;white-space:nowrap}
+.ep-payments .table tbody td{padding:10px;vertical-align:middle}
+.ep-payments td small{display:block;margin-top:3px;color:var(--app-muted);font-size:10px;white-space:normal}
+.ep-payments form{max-width:250px;white-space:normal}
+.ep-payments form input{max-width:100%}
+.ep-loan-overview{min-width:0}
+.ep-loan-overview>header{align-items:flex-start}
+.ep-loan-overview>header>div{min-width:0}
+.ep-loan-overview-list article{min-width:0}
+.ep-payment-form{min-width:0}
+.ep-payment-form summary{padding:10px 0;line-height:1.4}
+.ep-payment-form button{min-height:42px;white-space:normal}
+.ep-payment-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.ep-payment-grid .column-span-2{grid-column:span 2}
+.ep-salary-breakdown{min-width:0}
+.ep-salary-breakdown>div{line-height:1.4}
+.ep-back{display:inline-flex;align-items:center;min-height:38px;text-decoration:none}
+@media(max-width:900px){
+    .employee-payroll{padding:16px}
+    .ep-heading{align-items:stretch}
+    .ep-current-salary{min-width:220px}
+    .ep-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .ep-payments .table{min-width:760px}
+}
+@media(max-width:640px){
+    .employee-payroll{padding:12px 10px}
+    .ep-heading{display:grid;gap:12px;margin:12px 0 15px}
+    .ep-heading>div:first-child{padding:0 2px}
+    .ep-heading h1{font-size:clamp(24px,7vw,31px)}
+    .ep-current-salary{width:100%;min-width:0;padding:14px 16px}
+    .ep-current-salary strong{font-size:21px}
+    .ep-guidance{padding:12px 13px;margin:12px 0 15px}
+    .ep-guidance span{font-size:12px}
+    .ep-loan-overview{padding:13px}
+    .ep-loan-overview>header{display:grid;gap:8px}
+    .ep-loan-overview header>strong{text-align:left;font-size:19px}
+    .ep-loan-overview-list article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px}
+    .ep-loan-overview-amount{max-width:42%;overflow-wrap:anywhere}
+    .ep-period-card{padding:13px 11px}
+    .ep-period-heading{align-items:flex-start;gap:8px}
+    .ep-period-heading>div{min-width:0}
+    .ep-state{flex:none;padding:5px 7px;font-size:10px;white-space:normal;text-align:center}
+    .ep-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:11px 0}
+    .ep-summary>div{min-height:80px;padding:9px}
+    .ep-summary span{font-size:10px}
+    .ep-summary strong{font-size:14px;overflow-wrap:anywhere}
+    .ep-summary small{font-size:9px}
+    .ep-availability,.ep-availability-form{align-items:flex-start;font-size:11px}
+    .ep-availability-form .btn{width:100%;min-height:40px}
+    .ep-payments{overflow:visible;border:0}
+    .ep-payments .table,.ep-payments .table tbody,.ep-payments .table tr,.ep-payments .table td{display:block;width:100%;min-width:0}
+    .ep-payments .table{margin:0}
+    .ep-payments .table thead{display:none}
+    .ep-payments .table tbody{display:grid;gap:9px}
+    .ep-payments .table tr{padding:8px 11px;border:1px solid color-mix(in srgb,var(--app-text) 12%,var(--app-surface));background:var(--app-surface)}
+    .ep-payments .table td{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:7px 0!important;border:0!important;text-align:right!important;white-space:normal;overflow-wrap:anywhere;font-size:11px}
+    .ep-payments .table td::before{content:attr(data-label);flex:0 0 34%;color:var(--app-muted);font-size:10px;font-weight:750;text-align:left}
+    .ep-payments .table td[data-label="Actions"]{display:block;text-align:left!important}
+    .ep-payments .table td[data-label="Actions"]::before{display:block;margin-bottom:6px}
+    .ep-payments .table td[data-label="Actions"] form{max-width:none;margin-top:8px}
+    .ep-payments .table td .btn{min-height:34px;white-space:normal}
+    .ep-payment-grid{grid-template-columns:1fr}
+    .ep-payment-grid .column-span-2{grid-column:auto}
+    .ep-loan-payment-preview{padding:9px}
+    .ep-loan-payment-heading{gap:8px}
+    .ep-loan-payment-heading>div strong{font-size:12px}
+    .ep-loan-payment-heading small{font-size:10px}
+    .ep-salary-breakdown{grid-template-columns:1fr;padding:8px}
+    .ep-salary-breakdown .ep-breakdown-net{grid-column:auto}
+    .ep-loan-preview-row{align-items:flex-start;flex-direction:column}
+    .ep-loan-preview-values{width:100%;text-align:left}
+    .ep-loan-preview-values b{float:right;min-width:0}
+    .ep-payment-form .btn{width:100%}
+    .ep-pagination{max-width:100%;overflow-x:auto}
+}
+@media(max-width:380px){
+    .employee-payroll{padding-inline:8px}
+    .ep-summary{grid-template-columns:1fr}
+    .ep-summary>div{min-height:0}
+    .ep-loan-overview-list article{grid-template-columns:1fr}
+    .ep-loan-overview-amount{max-width:none;text-align:left}
+    .ep-period-heading{display:grid}
+    .ep-state{justify-self:start}
+}
 </style>
 @endsection
