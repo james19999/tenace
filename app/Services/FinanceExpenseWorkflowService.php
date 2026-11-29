@@ -342,7 +342,8 @@ class FinanceExpenseWorkflowService
                     ->whereIn('status', ['awaiting_finance', 'awaiting_director', 'authorized_to_pay', 'partially_paid'])
                     ->sum(DB::raw('amount - paid_amount'));
                 $currentRequestRemaining = max(0, (int) $locked->amount - (int) $locked->paid_amount);
-                if ($alreadyPaid + $alreadyAdvanced + $pendingAdvances + $currentRequestRemaining + (int) $payrollPeriod->carried_forward_out > (int) $payrollPeriod->salary_amount) {
+                $salesBonus = app(EmployeeSalesBonusService::class)->refreshPeriod($payrollPeriod);
+                if ($alreadyPaid + $alreadyAdvanced + $pendingAdvances + $currentRequestRemaining + (int) $payrollPeriod->carried_forward_out > (int) $payrollPeriod->salary_amount + $salesBonus) {
                     throw ValidationException::withMessages(['amount' => 'Le paiement dépasserait le salaire restant de ce mois. Vérifie les avances et demandes en cours.']);
                 }
             }

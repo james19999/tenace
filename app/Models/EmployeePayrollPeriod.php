@@ -8,9 +8,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class EmployeePayrollPeriod extends Model
 {
-    protected $fillable = ['reference', 'user_id', 'period_start', 'salary_amount', 'carry_forward_in', 'carried_forward_out', 'note', 'created_by', 'available_at', 'available_by'];
+    protected $fillable = ['reference', 'user_id', 'period_start', 'salary_amount', 'sales_bonus_amount', 'sales_bonus_paid', 'carry_forward_in', 'carried_forward_out', 'note', 'created_by', 'available_at', 'available_by'];
 
-    protected $casts = ['period_start' => 'date', 'salary_amount' => 'integer', 'carry_forward_in' => 'integer', 'carried_forward_out' => 'integer', 'available_at' => 'datetime'];
+    protected $casts = ['period_start' => 'date', 'salary_amount' => 'integer', 'sales_bonus_amount' => 'integer', 'sales_bonus_paid' => 'integer', 'carry_forward_in' => 'integer', 'carried_forward_out' => 'integer', 'available_at' => 'datetime'];
 
     public function employee(): BelongsTo
     {

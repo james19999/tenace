@@ -2,6 +2,7 @@
     $activeOrdersTab = request()->query('ordersTab', 'created');
     $orderTabs = [
         'created' => ['label' => 'Créées aujourd’hui', 'orders' => $createdTodayOrders],
+        'scheduled' => ['label' => 'Planifiées', 'orders' => $scheduledOrders],
         'delivery' => ['label' => 'Livraisons prévues aujourd’hui', 'orders' => $deliveryTodayOrders],
         'assigned' => ['label' => 'Attribuées aujourd’hui', 'orders' => $assignedTodayOrders],
         'overdue' => ['label' => 'En retard', 'orders' => $overdueOrders],
@@ -53,20 +54,8 @@
                                             <td>{{ $order->assigned_at ? $order->assigned_at->format('d/m/Y H:i') : '—' }}</td>
                                             <td>{{ number_format((float) $order->subtotal, 0, ',', ' ') }} F</td>
                                             <td>{{ $order->remis }} %</td>
-                                            <td>{{ number_format((float) $order->total, 0, ',', ' ') }} F</td>
-                                            <td>
-                                                @if($order->status === 'ordered' && $order->delivery_waiting)
-                                                    <span class="badge badge-info">En attente</span>
-                                                @elseif($order->status === 'ordered')
-                                                    <span class="badge badge-warning">En cours</span>
-                                                @elseif($order->status === 'delivered')
-                                                    <span class="badge badge-success">Livrée</span>
-                                                @elseif($order->status === 'canceled')
-                                                    <span class="badge badge-danger">Annulée</span>
-                                                @else
-                                                    <span class="badge badge-secondary">{{ $order->status }}</span>
-                                                @endif
-                                            </td>
+                                            <td>{{ number_format((float) $order->total, 0, ',', ' ') }} F @include('orders.partials.scheduled-marker', ['order' => $order])</td>
+                                            <td>@include('orders.partials.status-badge', ['order' => $order])</td>
                                             <td><a href="{{ route('ordershow', $order) }}" class="btn btn-sm btn-success"><i class="material-icons f-16">visibility</i> Détails</a></td>
                                         </tr>
                                     @empty
@@ -93,5 +82,6 @@
     .dashboard-order-tabs .nav-link.active{color:#81201d;font-weight:700}
     .dashboard-order-tabs .badge{font-size:11px}
     .dashboard-orders-table{min-width:900px}
+    .order-scheduled-marker{display:inline-flex;align-items:center;gap:3px;margin-left:5px;padding:3px 6px;border:1px solid #ead5b3;border-radius:20px;background:#fff8eb;color:#80571c;font-size:9px;font-weight:800;line-height:1.2;vertical-align:middle}.order-scheduled-marker .material-icons{font-size:12px}
     @media(max-width:767.98px){.dashboard-order-tabs .nav-link{padding:8px 10px;font-size:12px}.dashboard-order-tabs .nav-item{flex:0 0 auto}}
 </style>

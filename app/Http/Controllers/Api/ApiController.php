@@ -104,6 +104,7 @@ class ApiController extends Controller
             ->where('status','ordered')
             ->latest()
             ->whereDate('created_at',Carbon::today())
+            ->where(fn ($query) => $query->whereNull('date_order')->orWhereDate('date_order', '<=', Carbon::today()->toDateString()))
             ->where('brouillon',1)
             ->where('type','PU')
             ->with(['costumer','user' ,'orderItems.product'])
@@ -147,9 +148,14 @@ class ApiController extends Controller
             if ($order->take || $order->status_order || filled($order->user_id) || $order->status !== 'ordered') {
                 return 'taken';
             }
+            if ($order->date_order && Carbon::parse($order->date_order)->startOfDay()->gt(Carbon::today())) {
+                return 'scheduled';
+            }
 
             $hasDeliveryInProgress = Order::query()->where('user_id', (string) Auth::id())
-                ->where('status', 'ordered')->exists();
+                ->where('status', 'ordered')
+                ->where(fn ($query) => $query->whereNull('date_order')->orWhereDate('date_order', '<=', Carbon::today()->toDateString()))
+                ->exists();
             if ($hasDeliveryInProgress) {
                 return 'busy';
             }
@@ -169,6 +175,9 @@ class ApiController extends Controller
         if ($result === 'taken') {
             return Response::json(['status' => false, 'messages' => 'Cette commande a déjà été prise.'], 409);
         }
+        if ($result === 'scheduled') {
+            return Response::json(['status' => false, 'messages' => 'Cette commande est planifiée pour une date ultérieure. Elle pourra être prise à partir du jour prévu.'], 409);
+        }
 
         return Response::json(['status' => true, 'messages' => 'Commande ajoutée.']);
 
@@ -180,6 +189,7 @@ class ApiController extends Controller
             $orders =Order::where('user_id',Auth::user()->id)
             ->where('status_order',true)
             ->whereDate('created_at',Carbon::today())
+            ->where(fn ($query) => $query->whereNull('date_order')->orWhereDate('date_order', '<=', Carbon::today()->toDateString()))
             ->with(['costumer','user' ,'orderItems.product'])
             ->get();
              return Response::json(['status'=>true,'orders'=>$orders]);

@@ -173,7 +173,8 @@ class FinanceManagementController extends Controller
                 ->where('staff_payroll_period_id', $payrollPeriod->id)
                 ->whereIn('status', ['awaiting_finance', 'awaiting_director', 'authorized_to_pay', 'partially_paid'])
                 ->sum(DB::raw('amount - paid_amount'));
-            $remaining = max(0, (int) $payrollPeriod->salary_amount - $alreadyPaid - $alreadyAdvanced - $pendingAdvances - (int) $payrollPeriod->carried_forward_out);
+            $salesBonus = app(\App\Services\EmployeeSalesBonusService::class)->refreshPeriod($payrollPeriod);
+            $remaining = max(0, (int) $payrollPeriod->salary_amount + $salesBonus - $alreadyPaid - $alreadyAdvanced - $pendingAdvances - (int) $payrollPeriod->carried_forward_out);
             if ((int) $data['amount'] > $remaining) {
                 throw ValidationException::withMessages(['amount' => 'L’avance dépasse le reste du salaire de ce mois ('.number_format($remaining, 0, ',', ' ').' F).']);
             }

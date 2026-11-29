@@ -10,17 +10,24 @@
     @if($activePage==='payroll')
     <section class="ess-summary" aria-label="Résumé de ta situation">
         <article class="ess-summary-salary"><span class="ess-summary-icon material-icons" aria-hidden="true">payments</span><div>
-            <span>Salaire disponible ce mois · report inclus</span>
-            <strong>{{ $currentPeriod ? number_format($currentPeriod->salary_amount,0,',',' ').' F CFA' : ($profile->monthly_salary ? number_format($profile->monthly_salary,0,',',' ').' F CFA' : 'À renseigner') }}</strong>
+            <span>{{ $hasSalesBonus ? 'Salaire + prime disponible ce mois · report inclus' : 'Salaire disponible ce mois · report inclus' }}</span>
+            <strong>{{ $currentPeriod ? number_format($currentPeriod->salary_amount + $currentSalesBonus,0,',',' ').' F CFA' : ($profile->monthly_salary ? number_format($profile->monthly_salary + $currentSalesBonus,0,',',' ').' F CFA' : ($hasSalesBonus ? number_format($currentSalesBonus,0,',',' ').' F CFA' : 'À renseigner')) }}</strong>
             <small>
-                @if($profile->salary_effective_from)
-                    Salaire mensuel contractuel : {{ number_format($profile->monthly_salary,0,',',' ') }} F CFA
+                @if($hasSalesBonus && $profile->monthly_salary)
+                    Salaire du mois : {{ number_format($currentPeriod ? max(0,$currentPeriod->salary_amount - $currentPeriod->carry_forward_in) : $profile->monthly_salary,0,',',' ') }} F CFA · prime sur ventes livrées : {{ number_format($currentSalesBonus,0,',',' ') }} F CFA (dont {{ number_format($currentSalesBonusPaid,0,',',' ') }} F déjà versés)
                     @if($currentPeriod && $currentPeriod->carry_forward_in > 0)
-                        · {{ number_format($currentPeriod->carry_forward_in,0,',',' ') }} F CFA reportés des mois précédents
+                        · report : {{ number_format($currentPeriod->carry_forward_in,0,',',' ') }} F CFA
                     @endif
-                    . Le salaire est disponible dès le début du mois.
+                @elseif($hasSalesBonus)
+                    Prime cumulée sur les commandes livrées ce mois : {{ number_format($currentSalesBonus,0,',',' ') }} F CFA. Le salaire contractuel reste à renseigner.
+                @endif
+                @if($profile->monthly_salary)
+                <br>
+                @if($profile->salary_effective_from)
+                    Salaire mensuel contractuel : {{ number_format($profile->monthly_salary,0,',',' ') }} F CFA. Le salaire est disponible dès le début du mois.
                 @else
                     Demande à l’administration de renseigner ton salaire.
+                @endif
                 @endif
             </small>
         </div></article>
@@ -103,17 +110,18 @@
     </div>
 
     <section class="ess-card ess-salary-card"><div class="ess-card-head"><span class="ess-section-icon material-icons" aria-hidden="true">calendar_month</span><div><span class="ess-section-kicker">HISTORIQUE</span><h2>Suivi des salaires</h2><p>Salaires versés, avances prises et montant restant pour chaque mois.</p></div></div>
-        <div class="table-responsive"><table class="table ess-table"><thead><tr><th>Mois</th><th>Salaire du mois</th><th>Avances payées</th><th>Retenue prêts</th><th>Net remis</th><th>Solde restant</th></tr></thead><tbody>
+        <div class="table-responsive"><table class="table ess-table"><thead><tr><th>Mois</th><th>Salaire + report</th>@if($hasSalesBonus)<th>Prime ventes livrées</th><th>Prime déjà versée</th>@endif<th>Avances payées</th><th>Retenue prêts</th><th>Net remis</th><th>Solde restant</th></tr></thead><tbody>
             @forelse($periods as $period)
                 @php
+                    $salesBonusApplies = $period->period_start->gte(\Carbon\Carbon::parse(\App\Services\EmployeeSalesBonusService::BONUS_START_DATE));
                     $salaryPaid = (int) $period->payments->where('kind', 'salary')->sum('amount');
                     $loanDeducted = (int) $period->payments->where('kind', 'salary')->sum('loan_deduction_amount');
                     $salaryNetPaid = (int) $period->payments->where('kind', 'salary')->sum(fn ($payment) => $payment->net_amount ?? $payment->amount);
                     $linkedAdvancePaymentIds = $period->staffAdvances->pluck('employee_payroll_payment_id')->filter()->map(fn ($id) => (int) $id)->all();
                     $advancePaid = (int) $period->staffAdvances->where('advance_type', 'salary_advance')->whereNull('voided_at')->sum('amount') + (int) $period->payments->where('kind', 'advance')->whereNotIn('id', $linkedAdvancePaymentIds)->sum('amount');
                 @endphp
-                <tr><td>{{ $period->period_start->translatedFormat('F Y') }}</td><td>{{ number_format($period->salary_amount,0,',',' ') }} F @if($period->carry_forward_in>0)<small class="d-block">dont {{ number_format($period->carry_forward_in,0,',',' ') }} F reportés</small>@endif</td><td>{{ number_format($advancePaid,0,',',' ') }} F</td><td>{{ number_format($loanDeducted,0,',',' ') }} F</td><td>{{ number_format($salaryNetPaid,0,',',' ') }} F</td><td><strong>{{ number_format(max(0,$period->salary_amount-$salaryPaid-$advancePaid-$period->carried_forward_out),0,',',' ') }} F</strong></td></tr>
-            @empty<tr><td colspan="6" class="ess-empty">Aucun mois de salaire n’est encore configuré dans ton dossier.</td></tr>@endforelse
+                <tr><td>{{ $period->period_start->translatedFormat('F Y') }}</td><td>{{ number_format($period->salary_amount,0,',',' ') }} F @if($period->carry_forward_in>0)<small class="d-block">dont {{ number_format($period->carry_forward_in,0,',',' ') }} F reportés</small>@endif</td>@if($hasSalesBonus)<td>{{ $salesBonusApplies ? number_format($period->sales_bonus_amount,0,',',' ').' F' : '—' }}</td><td>{{ $salesBonusApplies ? number_format($period->sales_bonus_paid,0,',',' ').' F' : '—' }}</td>@endif<td>{{ number_format($advancePaid,0,',',' ') }} F</td><td>{{ number_format($loanDeducted,0,',',' ') }} F</td><td>{{ number_format($salaryNetPaid,0,',',' ') }} F</td><td><strong>{{ number_format(max(0,$period->salary_amount+$period->sales_bonus_amount-$salaryPaid-$advancePaid-$period->carried_forward_out),0,',',' ') }} F</strong></td></tr>
+            @empty<tr><td colspan="{{ $hasSalesBonus ? 8 : 6 }}" class="ess-empty">Aucun mois de salaire n’est encore configuré dans ton dossier.</td></tr>@endforelse
         </tbody></table></div>
     </section>
 

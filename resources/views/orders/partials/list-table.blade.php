@@ -13,7 +13,7 @@
                         <td>{{ $order->assigned_at?->format('d/m/Y H:i') ?? '—' }}</td>
                         <td class="text-right text-nowrap">{{ number_format((float) $order->subtotal, 0, ',', ' ') }} F</td>
                         <td>{{ $order->remis }} %</td>
-                        <td class="text-right text-nowrap"><strong>{{ number_format((float) $order->total, 0, ',', ' ') }} F</strong></td>
+                        <td class="text-right text-nowrap"><strong>{{ number_format((float) $order->total, 0, ',', ' ') }} F</strong> @include('orders.partials.scheduled-marker', ['order' => $order])</td>
                         <td>@include('orders.partials.status-badge', ['order' => $order])</td>
                         <td>@include('orders.partials.actions', ['order' => $order])</td>
                     </tr>
@@ -42,7 +42,7 @@
                 <div><small>Attribution</small><strong>{{ $order->assigned_at?->format('d/m/Y H:i') ?? '—' }}</strong></div>
                 <div><small>Remise</small><strong>{{ $order->remis ?? 0 }} %</strong></div>
             </div>
-            <div class="order-mobile-total"><span>Sous-total <b>{{ number_format((float) $order->subtotal, 0, ',', ' ') }} F</b></span><strong>{{ number_format((float) $order->total, 0, ',', ' ') }} F</strong></div>
+            <div class="order-mobile-total"><span>Sous-total <b>{{ number_format((float) $order->subtotal, 0, ',', ' ') }} F</b></span><div><strong>{{ number_format((float) $order->total, 0, ',', ' ') }} F</strong>@include('orders.partials.scheduled-marker', ['order' => $order])</div></div>
             @include('orders.partials.actions', ['order' => $order])
         </article>
     @empty
@@ -57,8 +57,9 @@
     .orders-table tbody tr:hover{background:#fcfaf9}.orders-code{color:#84211f;white-space:nowrap}.orders-table td small{margin-top:3px;font-size:10px}
     .orders-empty-row,.orders-mobile-empty{padding:34px 15px!important;text-align:center;color:#7c828e!important}
     .orders-status{display:inline-flex;align-items:center;padding:6px 9px;border-radius:20px;font-size:10px;font-weight:750;white-space:nowrap}
-    .orders-status-progress{background:#fff2d9;color:#8a641f}.orders-status-waiting{background:#e7f1ff;color:#285b92}.orders-status-delivered{background:#e9f5ed;color:#34734b}.orders-status-canceled{background:#fae9e8;color:#a13b36}.orders-status-other{background:#f0f1f4;color:#626875}
+    .orders-status-progress{background:#fff2d9;color:#8a641f}.orders-status-scheduled{background:#fff8eb;color:#80571c;border:1px solid #ead5b3}.orders-status-waiting{background:#e7f1ff;color:#285b92}.orders-status-delivered{background:#e9f5ed;color:#34734b}.orders-status-canceled{background:#fae9e8;color:#a13b36}.orders-status-other{background:#f0f1f4;color:#626875}
     .orders-mobile-list{display:none}.order-mobile-card{margin:0 0 11px;padding:14px;border:1px solid #e7e9ee;border-radius:12px;background:#fff;box-shadow:0 4px 15px rgba(30,35,45,.035)}
+    .order-scheduled-marker{display:inline-flex;align-items:center;gap:3px;margin-left:5px;padding:3px 6px;border:1px solid #ead5b3;border-radius:20px;background:#fff8eb;color:#80571c;font-size:9px;font-weight:800;line-height:1.2;vertical-align:middle}.order-scheduled-marker .material-icons{font-size:12px}.order-mobile-total>div{display:grid;justify-items:end;gap:4px}.order-mobile-total>div .order-scheduled-marker{margin-left:0}
     .order-mobile-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:11px;border-bottom:1px solid #eff0f3}
     .order-mobile-top>div{display:grid;gap:3px}.order-mobile-top small,.order-mobile-grid small{color:#838995;font-size:10px;font-weight:650}.order-mobile-top strong{color:#84211f;font-size:14px}
     .order-mobile-customer{display:flex;align-items:center;gap:9px;padding:12px 0}.order-mobile-customer>.material-icons{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#f8eded;color:#84211f;font-size:19px}

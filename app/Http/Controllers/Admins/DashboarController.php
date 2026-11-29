@@ -58,6 +58,12 @@ class DashboarController extends Controller
             ->where('created_at', '>=', $todayStart)->where('created_at', '<', $tomorrow)
             ->paginate(10, ['*'], 'createdPage');
 
+        $scheduledOrders = $dashboardOrders()
+            ->where('status', 'ordered')
+            ->whereNotNull('date_order')->whereDate('date_order', '>', $todayStart->toDateString())
+            ->reorder()->orderBy('date_order')->orderBy('time')
+            ->paginate(10, ['*'], 'scheduledPage');
+
         $deliveryTodayOrders = $dashboardOrders()
             ->where('date_order', $todayStart->toDateString())
             ->paginate(10, ['*'], 'deliveryPage');
@@ -80,7 +86,7 @@ class DashboarController extends Controller
         $isAdmin = Auth::check() && Auth::user()->user_type === 'ADMINUSER';
         $orderStatusCounts = in_array(Auth::user()->user_type, [User::ROLE_ADMIN, User::ROLE_MANAGER], true)
             ? $this->orderStatusCounts(Auth::user(), [$startOfWeek->toDateString(), $startOfNextWeek->copy()->subDay()->toDateString()])
-            : ['in_progress' => 0, 'waiting' => 0, 'delivered' => 0, 'canceled' => 0];
+            : ['scheduled' => 0, 'in_progress' => 0, 'waiting' => 0, 'delivered' => 0, 'canceled' => 0];
 
         if ($isAdmin) {
             $chart_options = [
@@ -273,7 +279,7 @@ class DashboarController extends Controller
         return view('dashboard.dashboard', compact(
             'rupture',
             'totalCommandes', 'expensive', 'totalOrdersThisWeek', 'chart1',
-            'chart2', 'chart3', 'chart4', 'createdTodayOrders', 'deliveryTodayOrders',
+            'chart2', 'chart3', 'chart4', 'createdTodayOrders', 'scheduledOrders', 'deliveryTodayOrders',
             'assignedTodayOrders', 'overdueOrders', 'Ordered',
             'Orderdelivered', 'Ordercanceled', 'Orderall', 'OrderdeAmount',
             'expensesLast12Months',
@@ -287,7 +293,7 @@ class DashboarController extends Controller
         $user = $request->user();
         abort_unless(in_array($user->user_type, [User::ROLE_ADMIN, User::ROLE_MANAGER], true), 403);
 
-        $allowedTabs = ['in_progress', 'waiting', 'delivered', 'canceled'];
+        $allowedTabs = ['scheduled', 'in_progress', 'waiting', 'delivered', 'canceled'];
         $activeTab = $request->query('tab', 'in_progress');
         if (! in_array($activeTab, $allowedTabs, true)) {
             $activeTab = 'in_progress';
@@ -308,6 +314,7 @@ class DashboarController extends Controller
         $this->scopeDashboardOrders($orders, $user);
 
         match ($activeTab) {
+            'scheduled' => $orders->where('status', 'ordered')->whereDate('date_order', '>', Carbon::today()->toDateString()),
             'waiting' => $orders->where('status', 'ordered')->where('delivery_waiting', true),
             'delivered' => $orders->where('status', 'delivered'),
             'canceled' => $orders->where('status', 'canceled'),
@@ -326,8 +333,9 @@ class DashboarController extends Controller
     private function orderStatusCounts(User $user, ?array $dateRange = null): array
     {
         $definitions = [
-            'in_progress' => fn (Builder $query) => $query->where('status', 'ordered')->where(fn (Builder $q) => $q->where('delivery_waiting', false)->orWhereNull('delivery_waiting')),
-            'waiting' => fn (Builder $query) => $query->where('status', 'ordered')->where('delivery_waiting', true),
+            'scheduled' => fn (Builder $query) => $query->where('status', 'ordered')->whereDate('date_order', '>', Carbon::today()->toDateString()),
+            'in_progress' => fn (Builder $query) => $query->where('status', 'ordered')->where(fn (Builder $q) => $q->where('delivery_waiting', false)->orWhereNull('delivery_waiting'))->where(fn (Builder $q) => $q->whereNull('date_order')->orWhereDate('date_order', '<=', Carbon::today()->toDateString())),
+            'waiting' => fn (Builder $query) => $query->where('status', 'ordered')->where('delivery_waiting', true)->where(fn (Builder $q) => $q->whereNull('date_order')->orWhereDate('date_order', '<=', Carbon::today()->toDateString())),
             'delivered' => fn (Builder $query) => $query->where('status', 'delivered'),
             'canceled' => fn (Builder $query) => $query->where('status', 'canceled'),
         ];

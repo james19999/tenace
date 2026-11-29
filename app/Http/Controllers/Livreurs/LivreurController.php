@@ -276,8 +276,13 @@ class LivreurController extends Controller
                 $openOrder->whereNull('user_id')->orWhere('user_id', '');
             })
             ->where(function ($scheduled) {
-                $scheduled->whereDate('created_at', Carbon::today()->toDateString())
-                    ->orWhereDate('date_order', '>=', Carbon::today()->toDateString());
+                $today = Carbon::today()->toDateString();
+                $scheduled->where(function ($createdToday) use ($today) {
+                    $createdToday->whereDate('created_at', $today)
+                        ->where(fn ($date) => $date->whereNull('date_order')->orWhereDate('date_order', '<=', $today));
+                })->orWhere(function ($due) use ($today) {
+                    $due->whereNotNull('date_order')->whereDate('date_order', '<=', $today);
+                });
             });
 
         if (Auth::user()?->user_type === User::ROLE_LIVREUR && filled(Auth::user()->country_code)) {
@@ -308,6 +313,11 @@ class LivreurController extends Controller
         $isCourier = auth()->user()?->user_type === 'LVS';
         if ($isCourier) {
             $courier = auth()->user();
+            if ($Orders->status === 'ordered' && $Orders->date_order
+                && Carbon::parse($Orders->date_order)->startOfDay()->gt(Carbon::today())) {
+                return redirect()->route('authlivrable', auth()->id())
+                    ->with('waring', 'Cette commande est planifiée pour le '.Carbon::parse($Orders->date_order)->format('d/m/Y').'. Tu pourras la traiter à partir de cette date.');
+            }
             $canHandleCountry = blank($courier->country_code)
                 || $this->orderCountryCode($Orders) === $this->courierCountryCode($courier);
             $canHandleWholesale = (bool) $Orders->is_wholesale && blank($courier->country_code);
@@ -587,6 +597,11 @@ class LivreurController extends Controller
                  || ($request->user()?->user_type === 'LVS' && (int) $orders->user_id === (int) $request->user()->id),
              403
          );
+
+         if ($request->user()?->user_type === User::ROLE_LIVREUR && $orders->status === 'ordered'
+             && $orders->date_order && Carbon::parse($orders->date_order)->startOfDay()->gt(Carbon::today())) {
+             return back()->with('waring', 'Cette commande est planifiée pour le '.Carbon::parse($orders->date_order)->format('d/m/Y').'. Tu pourras la traiter à partir de cette date.');
+         }
 
          if($orders){
              if ($request->status === 'waiting') {
@@ -930,7 +945,11 @@ class LivreurController extends Controller
     // assigned, still-ordered work even if an older assignment missed the flag.
     $orders = Order::where('user_id', (string) Auth::id())
         ->where(function ($q) {
-            $q->where('status', 'ordered')
+            $q->where(function ($active) {
+                $active->where('status', 'ordered')->where(function ($due) {
+                    $due->whereNull('date_order')->orWhereDate('date_order', '<=', Carbon::today()->toDateString());
+                });
+            })
               ->orWhere(function ($q2) {
                   $q2->whereIn('status', ['delivered', 'canceled'])
                      ->whereDate('updated_at', Carbon::today());
@@ -963,7 +982,13 @@ class LivreurController extends Controller
                   'Cette commande ne correspond pas au pays de ton compte livreur.');
           }
 
+          if ($order->status === 'ordered' && $order->date_order
+              && Carbon::parse($order->date_order)->startOfDay()->gt(Carbon::today())) {
+              return 'scheduled';
+          }
+
           $isAvailable = $order->status === 'ordered'
+              && (! $order->date_order || Carbon::parse($order->date_order)->startOfDay()->lte(Carbon::today()))
               && ! $order->status_order
               && ! $order->take
               && blank($order->user_id);
@@ -976,6 +1001,9 @@ class LivreurController extends Controller
               ->where('status', 'ordered')
               ->where(function ($activeDelivery) {
                   $activeDelivery->where('delivery_waiting', false)->orWhereNull('delivery_waiting');
+              })
+              ->where(function ($due) {
+                  $due->whereNull('date_order')->orWhereDate('date_order', '<=', Carbon::today()->toDateString());
               })
               ->exists();
 
@@ -1000,6 +1028,10 @@ class LivreurController extends Controller
       if ($result === 'taken') {
           return redirect()->route('livrable')
               ->with('waring', 'Cette course vient d’être prise par un autre livreur.');
+      }
+      if ($result === 'scheduled') {
+          return redirect()->route('livrable')
+              ->with('waring', 'Cette commande est planifiée pour une date ultérieure. Elle pourra être prise à partir du jour prévu.');
       }
 
       return back();
