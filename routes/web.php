@@ -159,6 +159,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/', [FinanceController::class, 'index'])->middleware('role:ADMINUSER,MNG,COMPTABLE,SCR,VDS,CSA,LVS,CALLCENTER,RCM')->name('dashboard');
         Route::get('/rapports', [FinanceReportController::class, 'index'])->middleware('role:ADMINUSER,COMPTABLE,CSA')->name('reports.index');
         Route::get('/rapports/export', [FinanceReportController::class, 'export'])->middleware('role:ADMINUSER,COMPTABLE,CSA')->name('reports.export');
+        Route::get('/primes-responsables', [\App\Http\Controllers\Finance\EmployeeSalesBonusOverviewController::class, 'index'])->middleware('role:ADMINUSER')->name('responsible-bonuses.index');
         Route::get('/rentabilite', [\App\Http\Controllers\Finance\FinanceProfitabilityController::class, 'index'])->middleware('role:ADMINUSER,COMPTABLE')->name('profitability.index');
         Route::get('/rentabilite/export', [\App\Http\Controllers\Finance\FinanceProfitabilityController::class, 'export'])->middleware('role:ADMINUSER,COMPTABLE')->name('profitability.export');
         Route::post('/rentabilite/ajustements', [\App\Http\Controllers\Finance\FinanceProfitabilityController::class, 'storeAdjustment'])->middleware('role:ADMINUSER')->name('profitability.adjustments.store');
