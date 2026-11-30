@@ -28,13 +28,14 @@ class CourierLiveMapController extends Controller
         CourierLiveLocation::query()->where('recorded_at', '<', $cutoff)->delete();
 
         $locations = CourierLiveLocation::query()
-            ->with(['courier:id,name,user_type,active'])
-            ->where('consent_scope_version', 2)
+            ->with(['courier:id,name,user_type,active,courier_location_sharing_enabled_at,courier_location_sharing_consent_version'])
             ->where('recorded_at', '>=', $cutoff)
             ->get()
             ->filter(fn (CourierLiveLocation $location): bool => $location->courier
                 && $location->courier->user_type === User::ROLE_LIVREUR
-                && (bool) $location->courier->active);
+                && (bool) $location->courier->active
+                && (int) $location->courier->courier_location_sharing_consent_version === 2
+                && $location->courier->courier_location_sharing_enabled_at !== null);
 
         $courierIds = $locations->pluck('courier_id')->all();
         $activeOrders = Order::query()
