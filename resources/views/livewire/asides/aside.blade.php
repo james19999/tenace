@@ -388,6 +388,7 @@
                     </a>
                 </li>
                 <li><a href="{{ route('courier-bonuses.index') }}" class="{{ $active('courier-bonuses.*') }}"><span class="icon material-icons">paid</span><span class="text">Primes des livreurs</span></a></li>
+                <li><a href="{{ route('courier-live-map.index') }}" class="{{ $active('courier-live-map.*') }}"><span class="icon material-icons">location_on</span><span class="text">Livreurs en temps réel</span></a></li>
             @elseif (Auth::user()->user_type == 'PT')
                 @if (Auth::user()->country_code)
                     <li>

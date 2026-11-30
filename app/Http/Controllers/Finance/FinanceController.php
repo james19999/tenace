@@ -260,14 +260,8 @@ class FinanceController extends Controller
         $data = $request->validate([
             'stock_location_id' => ['required', 'integer', 'exists:stock_locations,id'],
             'period_start' => ['required', 'date'],
-            'period_end' => ['required', 'date', 'after_or_equal:period_start', 'before_or_equal:today'],
+            'period_end' => ['required', 'date', 'after_or_equal:period_start'],
         ]);
-        $periodStart = \Illuminate\Support\Carbon::parse($data['period_start']);
-        if ($periodStart->dayOfWeekIso !== 1) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'period_start' => 'La période du rapport doit commencer un lundi.',
-            ]);
-        }
         $user = $request->user();
         $locationQuery = StockLocation::query()->whereKey($data['stock_location_id'])->where('type', 'shop')->where('is_active', true);
         if ($user->hasWholesaleAccess()) {
@@ -277,19 +271,12 @@ class FinanceController extends Controller
         }
         $location = $locationQuery->firstOrFail();
 
-        $cashSummary = $this->ledger->shopCashSummary(
-            (int) $location->id,
-            $data['period_start'],
-            $data['period_end'],
-        );
-
         return response()->json([
             'expected_amount' => $this->ledger->expectedShopCash(
                 (int) $location->id,
                 $data['period_start'],
                 $data['period_end'],
             ),
-            'cash_summary' => $cashSummary,
         ]);
     }
 
@@ -298,20 +285,13 @@ class FinanceController extends Controller
         $data = $request->validate([
             'stock_location_id' => ['required', 'integer', 'exists:stock_locations,id'],
             'period_start' => ['required', 'date'],
-            'period_end' => ['required', 'date', 'after_or_equal:period_start', 'before_or_equal:today'],
-            'counted_amount' => ['required', 'integer', 'min:0'],
+            'period_end' => ['required', 'date', 'after_or_equal:period_start'],
+            'handed_over_amount' => ['required', 'integer', 'min:0'],
             'collector_id' => ['required', 'integer', 'exists:users,id'],
             'destination' => ['required', Rule::in(['general_cash', 'bank_deposit'])],
             'paper_voucher_reference' => ['nullable', 'string', 'max:120'],
-            'discrepancy_note' => ['nullable', 'string', 'max:2000'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
-        $periodStart = \Illuminate\Support\Carbon::parse($data['period_start']);
-        if ($periodStart->dayOfWeekIso !== 1) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'period_start' => 'La période du rapport doit commencer un lundi.',
-            ]);
-        }
         $remittance = $service->prepare($data, $request->user());
 
         return redirect()->route('finance.remittances.show', $remittance)->with('success', 'Bon créé et signé. Il attend la confirmation de la personne chargée de la collecte.');

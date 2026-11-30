@@ -111,6 +111,14 @@ Route::post('/store/pathner',[DashboarController::class,'store_pathner'])->name(
 
 
 Route::middleware(['auth'])->group(function () {
+    Route::middleware(['role:ADMINUSER'])->prefix('livreurs/temps-reel')->name('courier-live-map.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\CourierLiveMapController::class, 'index'])->name('index');
+        Route::get('/positions', [\App\Http\Controllers\CourierLiveMapController::class, 'positions'])->middleware('throttle:30,1')->name('positions');
+    });
+
+    Route::get('/orders/delivery-location-search', \App\Http\Controllers\DeliveryLocationSearchController::class)
+        ->middleware(['role:ADMINUSER,MNG,SCR,VDS,CSA,CALLCENTER,RCM,GRO', 'throttle:5,1'])
+        ->name('orders.delivery-location-search');
 
     Route::middleware(['role:ADMINUSER,MNG'])->prefix('primes-livreurs')->name('courier-bonuses.')->group(function () {
         Route::get('/', [CourierWeeklyBonusController::class, 'index'])->name('index');
@@ -128,6 +136,14 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/public-key', [CourierPushSubscriptionController::class, 'publicKey'])->name('public-key');
         Route::post('/subscriptions', [CourierPushSubscriptionController::class, 'store'])->middleware('throttle:12,1')->name('subscriptions.store');
         Route::delete('/subscriptions', [CourierPushSubscriptionController::class, 'destroy'])->middleware('throttle:12,1')->name('subscriptions.destroy');
+    });
+
+    Route::middleware(['role:LVS'])->prefix('courier')->name('courier.')->group(function () {
+        Route::post('/location/consent', [\App\Http\Controllers\CourierOrderTransferController::class, 'grantLocationConsent'])->middleware('throttle:10,1')->name('location.consent');
+        Route::post('/location', [\App\Http\Controllers\CourierOrderTransferController::class, 'updateLocation'])->middleware('throttle:30,1')->name('location.update');
+        Route::delete('/location', [\App\Http\Controllers\CourierOrderTransferController::class, 'forgetLocation'])->middleware('throttle:10,1')->name('location.forget');
+        Route::get('/orders/{order}/transfer-options', [\App\Http\Controllers\CourierOrderTransferController::class, 'options'])->whereNumber('order')->middleware('throttle:30,1')->name('orders.transfer-options');
+        Route::post('/orders/{order}/transfer', [\App\Http\Controllers\CourierOrderTransferController::class, 'transfer'])->whereNumber('order')->middleware('throttle:10,1')->name('orders.transfer');
     });
 
     Route::middleware(['role:ADMINUSER,MNG,SCR,LVS'])->prefix('tournees')->name('courier-consignments.')->group(function () {

@@ -98,6 +98,7 @@ class CheckController extends Controller
              'is_wholesale' => ['nullable', 'boolean'],
              'delivery_address' => ['nullable', 'string', 'max:1000'],
              'delivery_phone' => ['nullable', 'string', 'max:50'],
+             'delivery_location_url' => ['nullable', 'url', 'max:2048'],
          ], [
              'tax.required' => 'Entre les frais de livraison.',
              'tax.integer' => 'Les frais de livraison doivent être un montant entier.',
@@ -224,6 +225,8 @@ class CheckController extends Controller
          $deliveryAddress = $deliveryAddress !== '' ? $deliveryAddress : null;
          $deliveryPhone = trim((string) $request->input('delivery_phone', ''));
          $deliveryPhone = $deliveryPhone !== '' ? $deliveryPhone : null;
+         $deliveryLocationUrl = trim((string) $request->input('delivery_location_url', ''));
+         $deliveryLocationUrl = $deliveryLocationUrl !== '' ? $deliveryLocationUrl : null;
 
          if ($isAnonymousCustomer) {
                 $request->validate([
@@ -288,6 +291,7 @@ class CheckController extends Controller
                           'paid_amount'=>$paidAmount,
                           'delivery_address'=>$deliveryAddress,
                           'delivery_phone'=>$deliveryPhone,
+                          'delivery_location_url'=>$deliveryLocationUrl,
                           ...$shippingAttributes,
                           'code' => $code,
                           'brouillon' =>$this->brouillons() ,
@@ -374,6 +378,7 @@ class CheckController extends Controller
                 'paid_amount'=>$paidAmount,
                 'delivery_address'=>$deliveryAddress,
                 'delivery_phone'=>$deliveryPhone,
+                'delivery_location_url'=>$deliveryLocationUrl,
                 ...$shippingAttributes,
                 'code' => $code,
                 'brouillon' =>$this->brouillons() ,

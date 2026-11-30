@@ -364,12 +364,55 @@
 
                     </div>
                 </div>
+                @if (auth()->user()?->user_type === 'LVS' && auth()->user()?->active)
+                    @include('livreurs.partials.location-sharing')
+                @endif
                 @yield('content')
 
             </div>
 
         </div>
     </div>
+
+    @if (auth()->user()?->user_type === 'LVS' && auth()->user()?->active && session()->has('courier_location_prompt'))
+        <div class="courier-location-prompt" data-location-prompt role="dialog" aria-modal="true" aria-labelledby="courier-location-prompt-title" aria-describedby="courier-location-prompt-description">
+            <div class="courier-location-prompt__card">
+                <span class="material-icons" aria-hidden="true">my_location</span>
+                <h2 id="courier-location-prompt-title">Partager ta position pendant le travail ?</h2>
+                <p id="courier-location-prompt-description">Ta position précise sera visible par l’administration et servira à proposer un livreur proche ou à suivre une livraison en cours. Elle sera partagée pendant tes connexions si tu acceptes et autorises aussi la localisation dans le navigateur. Ton choix sera mémorisé jusqu’à ce que tu appuies sur « Arrêter et désactiver ».</p>
+                <div class="courier-location-prompt__actions">
+                    <button type="button" data-location-prompt-enable>Activer et mémoriser mon choix</button>
+                    <button type="button" data-location-prompt-dismiss>Pas maintenant</button>
+                </div>
+                <small>La dernière position partagée expire automatiquement après 10 minutes.</small>
+            </div>
+        </div>
+        <style>
+            .courier-location-prompt{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:18px;background:rgba(17,22,30,.62)}
+            .courier-location-prompt[hidden]{display:none}
+            .courier-location-prompt__card{width:min(100%,520px);padding:28px;border-radius:14px;background:#fff;color:#292d38;box-shadow:0 22px 70px rgba(0,0,0,.28)}
+            .courier-location-prompt__card>.material-icons{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#faeeee;color:#851b1b;font-size:25px}
+            .courier-location-prompt__card h2{margin:18px 0 8px;font-size:22px;font-weight:800}
+            .courier-location-prompt__card p,.courier-location-prompt__card small{color:#687487;line-height:1.6}
+            .courier-location-prompt__actions{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0 12px}
+            .courier-location-prompt__actions button{min-height:44px;padding:10px 15px;border:1px solid #851b1b;border-radius:7px;background:#851b1b;color:#fff;font-weight:750;cursor:pointer}
+            .courier-location-prompt__actions [data-location-prompt-dismiss]{background:#fff;color:#343b48;border-color:#d9dee6}
+            @media(max-width:520px){.courier-location-prompt__card{padding:22px}.courier-location-prompt__actions{flex-direction:column}.courier-location-prompt__actions button{width:100%}}
+        </style>
+        <script>
+            (function () {
+                var prompt = document.querySelector('[data-location-prompt]');
+                if (!prompt) return;
+                var close = function () { prompt.hidden = true; };
+                prompt.querySelector('[data-location-prompt-enable]').addEventListener('click', function () {
+                    document.querySelector('[data-location-start]')?.click();
+                    close();
+                });
+                prompt.querySelector('[data-location-prompt-dismiss]').addEventListener('click', close);
+                prompt.addEventListener('click', function (event) { if (event.target === prompt) close(); });
+            })();
+        </script>
+    @endif
 
 
 

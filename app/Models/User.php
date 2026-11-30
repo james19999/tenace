@@ -52,6 +52,8 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
+        'courier_location_sharing_enabled_at' => 'datetime',
+        'courier_location_sharing_consent_version' => 'integer',
     ];
 
     // -------------------------------------------------------

@@ -73,7 +73,7 @@
 
                 <table class="facts">
                     <tr><td>Solde théorique en fin de période</td><td>{{ number_format($remittance->expected_amount, 0, ',', ' ') }} F</td></tr>
-                    <tr><td>Montant compté ensemble</td><td>{{ number_format($remittance->counted_amount, 0, ',', ' ') }} F</td></tr>
+                    <tr><td>Montant compté avant remise</td><td>{{ number_format($remittance->counted_amount, 0, ',', ' ') }} F</td></tr>
                     <tr><td>Montant confié</td><td>{{ number_format($remittance->handed_over_amount, 0, ',', ' ') }} F</td></tr>
                     <tr><td>Destination</td><td>{{ $remittance->destination === 'bank_deposit' ? 'Dépôt bancaire' : 'Caisse générale' }}</td></tr>
                     <tr><td>Montant reçu par le DG</td><td>{{ $remittance->received_amount === null ? 'En attente' : number_format($remittance->received_amount, 0, ',', ' ').' F' }}</td></tr>

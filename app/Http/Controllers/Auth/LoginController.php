@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\CourierLiveLocation;
 use App\Models\User;
 use App\Providers\RouteServiceProvider;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
@@ -93,6 +94,15 @@ class LoginController extends Controller
             ]);
         }
 
+        if ($user instanceof User && $user->isLivreur()) {
+            if ((int) $user->courier_location_sharing_consent_version === 2 && $user->courier_location_sharing_enabled_at) {
+                $request->session()->put('courier_location_consent', true);
+                $request->session()->put('courier_location_consent_version', 2);
+            } else {
+                $request->session()->flash('courier_location_prompt', true);
+            }
+        }
+
         $homeUrl = $user instanceof User ? $user->homeUrl() : RouteServiceProvider::HOME;
 
         // Les comptes de vente grossiste doivent toujours retrouver leur espace,
@@ -125,6 +135,9 @@ class LoginController extends Controller
     /** Redirige toujours vers la page d'accueil après la déconnexion. */
     public function logout(Request $request)
     {
+        if ($request->user()?->isLivreur()) {
+            CourierLiveLocation::query()->where('courier_id', $request->user()->id)->delete();
+        }
         $this->guard()->logout();
 
         $request->session()->invalidate();

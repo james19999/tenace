@@ -129,6 +129,27 @@
         .dd-camera-wrap video{display:block;width:100%;max-height:55vh;object-fit:contain;background:#000}
         .dd-camera-capture{width:100%;margin-top:9px}
         .dd-actions { margin-top:20px; }
+        .dd-transfer-panel{margin-bottom:14px;border-color:#ead1d1;background:#fffafa}
+        .dd-transfer-panel p{color:var(--dd-muted);line-height:1.55}
+        .dd-transfer-dialog{width:min(560px,calc(100vw - 24px));max-height:min(88vh,760px);padding:24px;border:0;border-radius:16px;color:var(--dd-ink);box-shadow:0 24px 80px #1118}
+        .dd-transfer-dialog::backdrop{background:#1119;backdrop-filter:blur(2px)}
+        .dd-transfer-dialog-head{display:flex;align-items:center;justify-content:space-between;color:var(--dd-red)}
+        .dd-transfer-dialog-head>.material-icons{font-size:28px}
+        .dd-transfer-close{width:38px;height:38px;border:1px solid var(--dd-line);background:#fff;color:var(--dd-ink);font-size:25px;cursor:pointer}
+        .dd-transfer-dialog h2{margin:12px 0 5px;font-size:22px;font-weight:850}
+        .dd-transfer-dialog>p{color:var(--dd-muted);font-size:13px;line-height:1.5}
+        .dd-transfer-status{margin:12px 0;padding:12px;background:#f6f7f9;color:var(--dd-muted);font-size:13px;line-height:1.5}
+        .dd-transfer-status.is-error{background:#fff0f0;color:#841b1b}
+        .dd-transfer-candidates{display:grid;gap:8px;max-height:230px;overflow:auto;margin:12px 0}
+        .dd-transfer-candidate{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--dd-line);cursor:pointer}
+        .dd-transfer-candidate:has(input:checked){border-color:var(--dd-red);background:#fff8f8}
+        .dd-transfer-candidate input{accent-color:var(--dd-red)}
+        .dd-transfer-candidate span{display:flex;flex:1;justify-content:space-between;gap:12px;font-size:14px}
+        .dd-transfer-candidate strong{font-weight:800}
+        .dd-transfer-candidate small{color:var(--dd-muted);white-space:nowrap}
+        .dd-transfer-reason-label{display:block;margin:14px 0 6px;font-size:12px;font-weight:800}
+        #courier-transfer-reason{width:100%;min-height:78px;padding:10px;border:1px solid var(--dd-line);resize:vertical}
+        .dd-transfer-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
         .dd-panel { max-width:680px; padding:19px; }
         .dd-panel h2 { margin:0 0 14px; font-size:18px; font-weight:800; }
         .dd-form-row { display:grid; grid-template-columns:minmax(170px,.7fr) minmax(200px,1.5fr) auto; gap:12px; align-items:end; }
@@ -139,6 +160,10 @@
         @media (max-width:1050px) { .dd-receipt-head { grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; } }
         @media (max-width:650px) {
             .dd-mobile-pay-fields{grid-template-columns:1fr}
+            .dd-transfer-dialog{padding:18px}
+            .dd-transfer-candidate span{flex-direction:column;gap:2px}
+            .dd-transfer-dialog-actions{flex-direction:column-reverse}
+            .dd-transfer-dialog-actions .dd-btn{width:100%}
             .dd-mobile-pay-fields>div{grid-column:1/-1}
             .delivery-detail { padding-top:0; }
             .dd-heading { align-items:stretch; flex-direction:column; gap:12px; min-height:0; margin-bottom:18px; }
@@ -231,6 +256,7 @@
                 @endif
             </div>
         </div>
+
 
         <div id="printableArea" class="dd-paper">
             <section class="dd-receipt-head">
@@ -453,6 +479,26 @@
                             </div>
                         </form>
                     </div>
+                @endif
+                @if ($isAssignedCourier && ! $isPartnerPublicOrder && ! $Orders->delivery_waiting)
+                    <section class="dd-panel dd-transfer-panel" aria-labelledby="courier-transfer-title">
+                        <h2 id="courier-transfer-title">Transférer cette livraison</h2>
+                        <p>Si tu es trop loin de la cliente, le système peut suggérer les livreurs disponibles les plus proches de son point GPS. La commande te reste attribuée tant que tu n’as pas confirmé le transfert.</p>
+                        <button type="button" class="dd-btn" id="open-courier-transfer"><span class="material-icons" aria-hidden="true">swap_horiz</span>Voir les livreurs proches</button>
+                    </section>
+                    <dialog class="dd-transfer-dialog" id="courier-transfer-dialog" aria-labelledby="courier-transfer-dialog-title">
+                        <div class="dd-transfer-dialog-head"><span class="material-icons" aria-hidden="true">near_me</span><button type="button" class="dd-transfer-close" data-close-transfer aria-label="Fermer">×</button></div>
+                        <h2 id="courier-transfer-dialog-title">Choisir un livreur disponible</h2>
+                        <p>Les distances sont calculées entre la position enregistrée du client et la dernière position partagée par chaque livreur. Les positions expirent après 10 minutes.</p>
+                        <div id="courier-transfer-status" class="dd-transfer-status" role="status" aria-live="polite">Recherche des livreurs disponibles…</div>
+                        <form method="POST" action="{{ route('courier.orders.transfer', $Orders->id) }}" id="courier-transfer-form">
+                            @csrf
+                            <div id="courier-transfer-candidates" class="dd-transfer-candidates"></div>
+                            <label class="dd-transfer-reason-label" for="courier-transfer-reason">Pourquoi transfères-tu cette commande ?</label>
+                            <textarea id="courier-transfer-reason" name="reason" minlength="3" maxlength="500" required placeholder="Ex. Je suis trop éloigné de l’adresse de la cliente."></textarea>
+                            <div class="dd-transfer-dialog-actions"><button type="button" class="dd-btn" data-close-transfer>Annuler</button><button type="submit" class="dd-btn dd-btn-primary" id="confirm-courier-transfer" disabled>Confirmer le transfert</button></div>
+                        </form>
+                    </dialog>
                 @endif
                 <form action="{{ route('changestatususer', $Orders->id) }}" method="POST" class="dd-panel">
                     @csrf
@@ -727,4 +773,63 @@
             });
         })();
     </script>
+    @if ($isAssignedCourier && ! $isPartnerPublicOrder && ! $Orders->delivery_waiting)
+        <script>
+            (function () {
+                var open = document.getElementById('open-courier-transfer');
+                var dialog = document.getElementById('courier-transfer-dialog');
+                var status = document.getElementById('courier-transfer-status');
+                var candidates = document.getElementById('courier-transfer-candidates');
+                var confirm = document.getElementById('confirm-courier-transfer');
+                var form = document.getElementById('courier-transfer-form');
+                if (!open || !dialog) return;
+                function closeDialog() { dialog.close(); }
+                dialog.querySelectorAll('[data-close-transfer]').forEach(function (button) { button.addEventListener('click', closeDialog); });
+                dialog.addEventListener('click', function (event) { if (event.target === dialog) closeDialog(); });
+                open.addEventListener('click', async function () {
+                    dialog.showModal();
+                    status.classList.remove('is-error');
+                    status.textContent = 'Recherche des livreurs disponibles avec une position récente…';
+                    candidates.replaceChildren();
+                    confirm.disabled = true;
+                    try {
+                        var response = await fetch(@json(route('courier.orders.transfer-options', $Orders->id)), {credentials:'same-origin',headers:{'Accept':'application/json'}});
+                        var data = await response.json();
+                        if (!response.ok) throw new Error(data.message || 'Les livreurs proches n’ont pas pu être chargés.');
+                        if (!data.candidates || !data.candidates.length) {
+                            status.textContent = data.message || 'Aucun livreur disponible pour le moment.';
+                            status.classList.add('is-error');
+                            return;
+                        }
+                        status.textContent = 'Choisis un livreur. La distance indiquée est une estimation en ligne droite.';
+                        data.candidates.forEach(function (candidate, index) {
+                            var label = document.createElement('label');
+                            label.className = 'dd-transfer-candidate';
+                            var input = document.createElement('input');
+                            input.type = 'radio'; input.name = 'recipient_id'; input.value = candidate.id; input.required = true;
+                            if (index === 0) input.checked = true;
+                            var content = document.createElement('span');
+                            var name = document.createElement('strong'); name.textContent = candidate.name;
+                            var distance = document.createElement('small');
+                            distance.textContent = candidate.distance_meters < 1000
+                                ? candidate.distance_meters + ' m du client'
+                                : (candidate.distance_meters / 1000).toLocaleString('fr-FR', {maximumFractionDigits:1}) + ' km du client';
+                            content.append(name, distance); label.append(input, content); candidates.append(label);
+                        });
+                        confirm.disabled = false;
+                    } catch (error) {
+                        status.textContent = error.message || 'Une erreur est survenue. Réessaie.';
+                        status.classList.add('is-error');
+                    }
+                });
+                form.addEventListener('submit', function (event) {
+                    if (!form.querySelector('[name="recipient_id"]:checked')) {
+                        event.preventDefault(); status.textContent = 'Choisis d’abord un livreur.'; status.classList.add('is-error'); return;
+                    }
+                    confirm.disabled = true;
+                    confirm.textContent = 'Transfert en cours…';
+                });
+            })();
+        </script>
+    @endif
 @endsection

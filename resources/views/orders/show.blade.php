@@ -364,7 +364,7 @@
             <h2 class="od-actions-title">Actions sur la commande</h2>
             <div class="od-panel od-delivery-editor" style="margin-bottom:14px">
                 <h3>Coordonnées de livraison</h3>
-                <p class="od-editor-intro">Si la cliente appelle pour changer le numéro à contacter, saisis-le ici. La fiche client restera inchangée.</p>
+                <p class="od-editor-intro">Mets à jour l’adresse, le téléphone ou le lien de position de cette commande. La fiche client restera inchangée.</p>
                 <form action="{{ route('ordershow.delivery-address', $Orders) }}" method="POST">
                     @csrf
                     @method('PUT')
@@ -378,6 +378,12 @@
                         <label for="order-delivery-phone">Téléphone à appeler <span class="od-optional">Facultatif</span></label>
                         <input id="order-delivery-phone" type="tel" class="form-control @error('delivery_phone') is-invalid @enderror" name="delivery_phone" maxlength="50" value="{{ old('delivery_phone', $Orders->delivery_phone) }}" placeholder="Laisser vide pour {{ $Orders->costumer->phone ?? 'le numéro client' }}">
                         @error('delivery_phone') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                      </div>
+                      <div>
+                        <label for="order-delivery-location">Lien Google Maps <span class="od-optional">Facultatif</span></label>
+                        <input id="order-delivery-location" type="url" class="form-control @error('delivery_location_url') is-invalid @enderror" name="delivery_location_url" maxlength="2048" value="{{ old('delivery_location_url', $Orders->delivery_location_url) }}" placeholder="Lien de position partagé par la cliente">
+                        @error('delivery_location_url') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        @include('orders.partials.delivery-location-search', ['addressInputId' => 'order-delivery-address', 'mapUrlInputId' => 'order-delivery-location', 'countryCode' => $Orders->shipping_country ?: 'TG'])
                       </div>
                     </div>
                     <button type="submit" class="od-btn od-btn-primary">Enregistrer les coordonnées</button>

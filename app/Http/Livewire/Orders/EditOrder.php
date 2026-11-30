@@ -29,6 +29,7 @@ class EditOrder extends Component
 
     public $deliveryAddress = '';
     public $deliveryPhone = '';
+    public $deliveryLocationUrl = '';
 
     public $products = [];
     public bool $relaunch = false;
@@ -66,6 +67,7 @@ class EditOrder extends Component
         $this->relaunchTime = (string) ($order->time ?: now()->format('H:i'));
         $this->deliveryAddress = (string) ($order->delivery_address ?: $order->costumer?->adresse ?: '');
         $this->deliveryPhone = (string) ($order->delivery_phone ?? '');
+        $this->deliveryLocationUrl = (string) ($order->delivery_location_url ?? '');
 
         $this->tax = $order->tax;
         $this->remis = $order->remis;
@@ -376,6 +378,7 @@ class EditOrder extends Component
             'items' => 'required|array|min:1',
             'deliveryAddress' => 'required|string|max:1000',
             'deliveryPhone' => 'nullable|string|max:50',
+            'deliveryLocationUrl' => 'nullable|url|max:2048',
             'relaunchDate' => $this->relaunch ? 'required|date' : 'nullable|date',
             'relaunchTime' => $this->relaunch ? 'required|date_format:H:i' : 'nullable|date_format:H:i',
             'relaunchCourierId' => $this->relaunch ? ['required', 'integer'] : ['nullable'],
@@ -432,6 +435,7 @@ class EditOrder extends Component
                 'montant' => $this->montant,
                 'delivery_address' => trim($this->deliveryAddress),
                 'delivery_phone' => trim((string) $this->deliveryPhone) !== '' ? trim((string) $this->deliveryPhone) : null,
+                'delivery_location_url' => trim((string) $this->deliveryLocationUrl) !== '' ? trim((string) $this->deliveryLocationUrl) : null,
 
 
             ]);

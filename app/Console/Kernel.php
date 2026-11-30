@@ -4,6 +4,7 @@ namespace App\Console;
 
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
+use App\Models\CourierLiveLocation;
 
 class Kernel extends ConsoleKernel
 {
@@ -17,6 +18,8 @@ class Kernel extends ConsoleKernel
         $schedule->command('finance:backup')->dailyAt('01:45')->withoutOverlapping();
         $schedule->command('finance:notify-loan-due')->dailyAt('08:00')->withoutOverlapping();
         $schedule->command('couriers:deactivate-for-night')->dailyAt('00:00')->timezone('Africa/Lome')->withoutOverlapping();
+        $schedule->call(fn () => CourierLiveLocation::query()->where('recorded_at', '<', now()->subMinutes(3))->delete())
+            ->everyMinute()->name('couriers:purge-expired-live-locations')->withoutOverlapping();
     }
 
     /**

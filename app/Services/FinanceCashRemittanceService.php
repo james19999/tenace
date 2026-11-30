@@ -40,32 +40,20 @@ class FinanceCashRemittanceService
             }
 
             $expected = $this->ledger->expectedShopCash((int) $location->id, $data['period_start'], $data['period_end']);
-            if ($expected !== (int) $data['counted_amount'] && ! trim((string) ($data['discrepancy_note'] ?? ''))) {
-                $counted = (int) $data['counted_amount'];
-                $difference = abs($expected - $counted);
-                $kind = $counted < $expected ? 'manque' : 'excédent';
-                $format = static fn (int $amount): string => number_format($amount, 0, ',', ' ');
-                throw ValidationException::withMessages([
-                    'discrepancy_note' => sprintf(
-                        'Écart à expliquer : attendu %s F, compté %s F, %s de %s F.',
-                        $format($expected), $format($counted), $kind, $format($difference),
-                    ),
-                ]);
-            }
             $remittance = FinanceCashRemittance::query()->create([
                 'reference' => 'TMP-'.Str::uuid(),
                 'stock_location_id' => $location->id,
                 'period_start' => $data['period_start'],
                 'period_end' => $data['period_end'],
                 'expected_amount' => $expected,
-                'counted_amount' => $data['counted_amount'],
-                'handed_over_amount' => $data['counted_amount'],
+                'counted_amount' => (int) $data['handed_over_amount'],
+                'handed_over_amount' => (int) $data['handed_over_amount'],
                 'destination' => $data['destination'],
                 'status' => 'awaiting_collector',
                 'shop_manager_id' => $manager->id,
                 'shop_manager_signed_at' => now(),
                 'collector_id' => $collector->id,
-                'discrepancy_note' => $expected !== (int) $data['counted_amount'] ? ($data['discrepancy_note'] ?? null) : null,
+                'discrepancy_note' => null,
                 'paper_voucher_reference' => $data['paper_voucher_reference'] ?? null,
                 'notes' => $data['notes'] ?? null,
                 'created_by' => $manager->id,

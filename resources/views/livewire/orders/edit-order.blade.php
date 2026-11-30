@@ -125,6 +125,12 @@
                 <textarea id="edit-delivery-address" class="form-control @error('deliveryAddress') is-invalid @enderror" rows="2" wire:model.live="deliveryAddress" maxlength="1000" required></textarea>
                 @error('deliveryAddress') <span class="oe-validation">{{ $message }}</span> @enderror
             </div>
+            <div class="oe-field oe-field-wide">
+                <label for="edit-delivery-location">Lien de position Google Maps <small>Facultatif</small></label>
+                <input id="edit-delivery-location" type="url" class="form-control @error('deliveryLocationUrl') is-invalid @enderror" wire:model.live="deliveryLocationUrl" maxlength="2048" placeholder="Lien partagé par la cliente ou recherche à partir de l’adresse">
+                @error('deliveryLocationUrl') <span class="oe-validation">{{ $message }}</span> @enderror
+                @include('orders.partials.delivery-location-search', ['addressInputId' => 'edit-delivery-address', 'mapUrlInputId' => 'edit-delivery-location', 'countryCode' => $order->country_code ?: ($order->shipping_country ?: 'TG')])
+            </div>
 
             <div class="oe-field">
                 <label for="edit-delivery-phone">Téléphone à appeler <small>Facultatif</small></label>

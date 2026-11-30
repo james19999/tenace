@@ -83,6 +83,7 @@ class StorefrontController extends Controller
             'phone' => ['required', 'string', 'max:32', 'regex:/^[+0-9 ()-]+$/'],
             'city' => ['required', 'string', 'max:120'],
             'address' => ['required', 'string', 'max:1000'],
+            'delivery_location_url' => ['nullable', 'url', 'max:2048'],
             'items' => ['required', 'array', 'min:1', 'max:30'],
             'items.*.product_id' => ['required', 'integer', 'distinct', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:100'],
@@ -143,6 +144,7 @@ class StorefrontController extends Controller
             $order->delivery_mode = 'local';
             $order->delivery_fee_mode = 'per_order';
             $order->delivery_address = $city.' · '.trim($validated['address']);
+            $order->delivery_location_url = filled($validated['delivery_location_url'] ?? null) ? trim($validated['delivery_location_url']) : null;
             $order->delivery_phone = $phone;
             $order->shipping_country = 'TG';
             $order->shipping_city = $city;

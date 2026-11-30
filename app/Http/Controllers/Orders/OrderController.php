@@ -345,6 +345,7 @@ class OrderController extends Controller
         $data = $request->validate([
             'delivery_address' => ['required', 'string', 'max:1000'],
             'delivery_phone' => ['nullable', 'string', 'max:50'],
+            'delivery_location_url' => ['nullable', 'url', 'max:2048'],
         ], [
             'delivery_address.required' => 'Saisis l’adresse de livraison.',
             'delivery_address.max' => 'L’adresse ne peut pas dépasser 1000 caractères.',
@@ -355,6 +356,7 @@ class OrderController extends Controller
         $order->update([
             'delivery_address' => trim($data['delivery_address']),
             'delivery_phone' => $deliveryPhone !== '' ? $deliveryPhone : null,
+            'delivery_location_url' => filled($data['delivery_location_url'] ?? null) ? trim($data['delivery_location_url']) : null,
         ]);
 
         return redirect()->back()->with('success', 'Adresse et téléphone de livraison de la commande mis à jour.');
