@@ -189,15 +189,29 @@ class FinanceCashLedgerService
         $rules = app(StockModuleSettingsService::class)->rules();
         $isWholesale = (int) ($rules['wholesale_sales_location_id'] ?? 0) === $locationId;
         $amountColumn = $isWholesale ? 'o.subtotal' : 'o.total';
+        $responsibleUser = $location->responsible_user_id
+            ? User::query()->find($location->responsible_user_id)
+            : null;
 
         $sales = DB::table('orders as o')
             ->where('o.status', 'delivered')
             ->where('o.is_wholesale', $isWholesale)
             ->whereNotNull('o.delivered_at')
-            ->where(function ($scope) use ($location, $locationId): void {
+            ->where(function ($scope) use ($location, $locationId, $responsibleUser): void {
                 if ($location->responsible_user_id) {
                     $scope->where('o.created_user', $location->responsible_user_id)
                         ->orWhere('o.order_by', $location->responsible_user_id);
+                }
+                if ($responsibleUser?->user_type === User::ROLE_MANAGER) {
+                    $employees = User::query()->where(function ($query) use ($locationId, $responsibleUser): void {
+                        $query->where('primary_stock_location_id', $locationId)
+                            ->orWhereKey($responsibleUser->id);
+                    });
+                    $creatorIds = (clone $employees)->select('id');
+                    $courierIds = (clone $employees)->selectRaw('CAST(id AS CHAR)');
+                    $scope->orWhereIn('o.created_user', $creatorIds)
+                        ->orWhereIn('o.order_by', $creatorIds)
+                        ->orWhereIn('o.user_id', $courierIds);
                 }
                 $scope->orWhereExists(function ($movements) use ($locationId): void {
                     $movements->selectRaw('1')->from('stock_movements as sm')
