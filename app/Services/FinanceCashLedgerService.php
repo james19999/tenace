@@ -205,7 +205,7 @@ class FinanceCashLedgerService
                 if ($responsibleUser?->user_type === User::ROLE_MANAGER) {
                     $employees = User::query()->where(function ($query) use ($locationId, $responsibleUser): void {
                         $query->where('primary_stock_location_id', $locationId)
-                            ->orWhereKey($responsibleUser->id);
+                            ->orWhere('id', $responsibleUser->id);
                     });
                     $creatorIds = (clone $employees)->select('id');
                     $courierIds = (clone $employees)->selectRaw('CAST(id AS CHAR)');
