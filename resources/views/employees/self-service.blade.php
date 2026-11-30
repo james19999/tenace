@@ -36,9 +36,9 @@
 
     @if($employee->user_type === 'LVS')
         <section class="ess-card ess-bonus-card" aria-label="Prime hebdomadaire">
-            <div class="ess-card-head"><span class="ess-section-icon material-icons" aria-hidden="true">workspace_premium</span><div><span class="ess-section-kicker">PRIME LIVREUR · DU LUNDI AU SAMEDI</span><h2>Ta prime cette semaine</h2><p>Le montant évolue avec tes livraisons éligibles, ta rapidité et ta présence. C’est une estimation jusqu’à l’approbation finale.</p></div></div>
+            <div class="ess-card-head"><span class="ess-section-icon material-icons" aria-hidden="true">workspace_premium</span><div><span class="ess-section-kicker">PRIME LIVREUR · DU LUNDI AU SAMEDI</span><h2>Ta prime cette semaine</h2><p>Le montant évolue avec tes livraisons éligibles, ta rapidité et ta présence. C’est une estimation jusqu’à la validation du manager.</p></div></div>
             <div class="ess-bonus-total"><span>Prime estimée à ce stade</span><strong>{{ number_format($courierBonusEstimate,0,',',' ') }} F CFA</strong><small>Semaine du {{ \Carbon\Carbon::parse($courierBonusWeek->week_start)->format('d/m') }} au {{ \Carbon\Carbon::parse($courierBonusWeek->week_end)->format('d/m/Y') }} · actualisée à l’ouverture de cette page</small></div>
-            <p class="ess-bonus-note"><span class="material-icons" aria-hidden="true">info</span>Le partage est recalculé pendant la semaine. Le montant définitif est fixé après vérification par le responsable et approbation de la Direction Générale.</p>
+            <p class="ess-bonus-note"><span class="material-icons" aria-hidden="true">info</span>Le partage est recalculé pendant la semaine. Après la fin de la période, le responsable boutique vérifie les données, puis le manager valide le montant définitif.</p>
 
             @if($courierPayoutOptions->isNotEmpty())
                 <div class="ess-bonus-withdrawals"><h3>Primes prêtes au retrait</h3>
@@ -53,7 +53,8 @@
                     @foreach($courierPayoutHistory as $payoutHistory)
                         @php
                             $payoutStatusLabel = match ($payoutHistory->status) {
-                                'requested' => 'En attente du responsable',
+                                'requested' => 'En attente du caissier général',
+                                'approved' => 'Autorisé · à retirer à la caisse générale',
                                 'paid' => 'Argent remis',
                                 'rejected' => 'Demande à corriger',
                                 default => 'En cours',
@@ -63,7 +64,7 @@
                     @endforeach
                 </div>
             @elseif($courierPayoutOptions->isEmpty())
-                <p class="ess-empty ess-bonus-empty">À la fin de la semaine, après l’approbation de la prime, tu pourras demander son retrait ici. Le responsable confirmera la remise de l’argent.</p>
+                <p class="ess-empty ess-bonus-empty">Après la fin de la semaine et la validation du manager, tu pourras demander ton retrait ici. Le caissier général devra autoriser ta demande ; tu pourras ensuite retirer l’argent à la caisse générale.</p>
             @endif
         </section>
     @endif

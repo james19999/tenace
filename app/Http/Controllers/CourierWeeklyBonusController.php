@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Orders\Order;
+use App\Models\FinanceGeneralCashSetting;
 use App\Models\User;
+use App\Services\EmployeeSalesBonusService;
 use App\Services\CourierWeeklyBonusCalculator;
 use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -16,6 +18,9 @@ class CourierWeeklyBonusController extends Controller
 {
     public function index(Request $request, CourierWeeklyBonusCalculator $calculator)
     {
+        $viewer = $request->user();
+        $isBigManager = $viewer && app(EmployeeSalesBonusService::class)->isBigManager($viewer);
+        $canManageWeekData = $viewer?->user_type === User::ROLE_MANAGER && ! $isBigManager;
         $weekStart = $request->query('week');
         $week = $weekStart ? DB::table('courier_bonus_weeks')->where('week_start', $weekStart)->first() : DB::table('courier_bonus_weeks')->latest('week_start')->first();
         $suggestedWeekStart = $week
@@ -76,14 +81,12 @@ class CourierWeeklyBonusController extends Controller
         else $ineligibleOrders = $ineligibleOrders->map(fn (Order $order) => ['code' => $order->code, 'courier' => $order->user?->name ?? 'Livreur inconnu', 'reason' => $order->bonus_exclusion_reason]);
         $deliveredCount = $isLocked ? (int) ($periodSnapshot['delivered_count'] ?? $lockedDeliveryIds->count()) : $deliveredOrders->count();
         $audits = $week ? DB::table('courier_bonus_audits')->leftJoin('users', 'users.id', '=', 'courier_bonus_audits.actor_id')->where('week_id', $week->id)->orderByDesc('courier_bonus_audits.id')->limit(30)->get(['courier_bonus_audits.*', 'users.name as actor_name']) : collect();
-        $pendingPayoutCount = auth()->user()?->user_type === User::ROLE_MANAGER
-            ? DB::table('courier_bonus_payout_requests')->where('status', 'requested')->whereIn(
-                'stock_location_id',
-                DB::table('stock_locations')->where('type', 'shop')->where('is_active', true)->where('responsible_user_id', auth()->id())->pluck('id')
-            )->count()
+        $isGeneralCashier = (int) FinanceGeneralCashSetting::query()->whereKey(1)->value('cashier_user_id') === (int) $viewer?->id;
+        $pendingPayoutCount = $isGeneralCashier
+            ? DB::table('courier_bonus_payout_requests')->whereIn('status', ['requested', 'approved'])->count()
             : 0;
 
-        return view('courier-bonuses.index', compact('week', 'weeks', 'suggestedWeekStart', 'suggestedWeekEnd', 'periodDays', 'couriers', 'courierTotal', 'courierSearch', 'ratings', 'result', 'audits', 'savedAwards', 'isLocked', 'lockedTotal', 'lockedDeliveryIds', 'resultPage', 'ineligibleOrders', 'ontimeCount', 'deliveredCount', 'periodSnapshot', 'professionalismRedistributed', 'autoPresence', 'pendingPayoutCount'));
+        return view('courier-bonuses.index', compact('week', 'weeks', 'suggestedWeekStart', 'suggestedWeekEnd', 'periodDays', 'couriers', 'courierTotal', 'courierSearch', 'ratings', 'result', 'audits', 'savedAwards', 'isLocked', 'lockedTotal', 'lockedDeliveryIds', 'resultPage', 'ineligibleOrders', 'ontimeCount', 'deliveredCount', 'periodSnapshot', 'professionalismRedistributed', 'autoPresence', 'pendingPayoutCount', 'isBigManager', 'canManageWeekData', 'isGeneralCashier'));
     }
 
     public function storeWeek(Request $request)
@@ -104,6 +107,7 @@ class CourierWeeklyBonusController extends Controller
 
     public function saveInputs(Request $request, int $week)
     {
+        $this->authorizeShopManager($request);
         $period = $this->editableWeek($week);
         $data = $request->validate([
             'correction_reason' => ['required', 'string', 'min:3', 'max:500'],
@@ -125,6 +129,7 @@ class CourierWeeklyBonusController extends Controller
 
     public function saveLateException(Request $request, int $week, Order $order, CourierWeeklyBonusCalculator $calculator)
     {
+        $this->authorizeShopManager($request);
         $period = $this->editableWeek($week);
         $data = $request->validate(['reason' => ['required', 'string', 'min:8', 'max:1000']]);
         $eligibleOrder = $calculator->eligibleOrders($period)->firstWhere('id', $order->id);
@@ -143,10 +148,11 @@ class CourierWeeklyBonusController extends Controller
 
     public function validateWeek(Request $request, int $week, CourierWeeklyBonusCalculator $calculator)
     {
+        $this->authorizeShopManager($request);
         $period = $this->editableWeek($week);
         if (Carbon::parse($period->week_end)->endOfDay()->isFuture()) {
             throw ValidationException::withMessages([
-                'week' => 'La période de primes est encore en cours. Tu pourras la soumettre à la Direction Générale après sa date de fin, lorsque les livraisons de la période seront terminées.',
+                'week' => 'La période de primes est encore en cours. Tu pourras la soumettre au manager après sa date de fin, lorsque les livraisons de la période seront terminées.',
             ]);
         }
         $result = $calculator->calculate($period);
@@ -184,23 +190,24 @@ class CourierWeeklyBonusController extends Controller
                 ]);
             }
             DB::table('courier_bonus_weeks')->where('id', $period->id)->update(['status' => 'manager_validated', 'manager_validated_by' => $request->user()->id, 'manager_validated_at' => now(), 'result_snapshot' => json_encode($snapshot, JSON_UNESCAPED_UNICODE), 'updated_at' => now()]);
-            $this->audit($period->id, $previousAwards ? 'calculation_revalidated' : 'manager_validated', 'Le responsable a validé les données et le calcul.', $previousAwards ?: null, ['distributed' => $result['distributed'], 'eligible_deliveries' => $result['orders']->count(), 'awards' => $newAwards]);
+            $this->audit($period->id, $previousAwards ? 'calculation_revalidated' : 'manager_validated', 'Le responsable boutique a vérifié et soumis les données au manager.', $previousAwards ?: null, ['distributed' => $result['distributed'], 'eligible_deliveries' => $result['orders']->count(), 'awards' => $newAwards]);
         });
-        return back()->with('success', 'Calcul verrouillé pour décision de la Direction Générale.');
+        return back()->with('success', 'Calcul soumis au manager pour validation finale. Les livreurs pourront demander leur prime après son approbation.');
     }
 
-    public function decide(Request $request, int $week)
+    public function decide(Request $request, int $week, EmployeeSalesBonusService $employeeBonuses)
     {
+        abort_unless($request->user()?->user_type === User::ROLE_MANAGER && $employeeBonuses->isBigManager($request->user()), 403, 'Seul le Big Manager peut valider définitivement les primes hebdomadaires.');
         $data = $request->validate(['decision' => ['required', 'in:approved,rejected'], 'decision_note' => ['nullable', 'string', 'max:1000']]);
         if ($data['decision'] === 'rejected') $request->validate(['decision_note' => ['required', 'string', 'min:5', 'max:1000']]);
         $period = DB::table('courier_bonus_weeks')->where('id', $week)->first();
         abort_unless($period, 404);
-        abort_unless($period->status === 'manager_validated', 409, 'Seules les semaines vérifiées par le responsable peuvent être décidées.');
+        abort_unless($period->status === 'manager_validated', 409, 'Seules les semaines vérifiées par le responsable boutique peuvent être validées.');
         DB::transaction(function () use ($period, $request, $data): void {
             DB::table('courier_bonus_weeks')->where('id', $period->id)->update(['status' => $data['decision'], 'decided_by' => $request->user()->id, 'decided_at' => now(), 'decision_note' => $data['decision_note'] ?? null, 'updated_at' => now()]);
-            $this->audit($period->id, $data['decision'], $data['decision'] === 'approved' ? 'Prime approuvée par la Direction Générale.' : $data['decision_note'], ['status' => $period->status], ['status' => $data['decision']]);
+            $this->audit($period->id, $data['decision'], $data['decision'] === 'approved' ? 'Primes approuvées par le manager.' : $data['decision_note'], ['status' => $period->status], ['status' => $data['decision']]);
         });
-        return back()->with('success', $data['decision'] === 'approved' ? 'Primes approuvées. La semaine est désormais verrouillée.' : 'Calcul rejeté. Le responsable peut corriger puis soumettre à nouveau.');
+        return back()->with('success', $data['decision'] === 'approved' ? 'Primes approuvées par le manager. Les livreurs peuvent maintenant demander leur retrait.' : 'Calcul rejeté. Le responsable boutique peut corriger puis soumettre à nouveau.');
     }
 
     public function export(int $week): StreamedResponse
@@ -221,8 +228,15 @@ class CourierWeeklyBonusController extends Controller
     {
         $week = DB::table('courier_bonus_weeks')->where('id', $id)->first();
         abort_unless($week, 404);
-        abort_if(in_array($week->status, ['approved', 'manager_validated'], true), 409, 'Cette période est verrouillée jusqu’à sa décision par la Direction Générale.');
+        abort_if(in_array($week->status, ['approved', 'manager_validated'], true), 409, 'Cette période est verrouillée jusqu’à sa validation par le manager.');
         return $week;
+    }
+
+    private function authorizeShopManager(Request $request): void
+    {
+        $user = $request->user();
+        abort_unless($user?->user_type === User::ROLE_MANAGER, 403);
+        abort_if(app(EmployeeSalesBonusService::class)->isBigManager($user), 403, 'La saisie et la première vérification sont réservées au responsable boutique.');
     }
 
     private function audit(int $weekId, string $event, ?string $reason, ?array $before, ?array $after): void

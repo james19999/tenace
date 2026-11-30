@@ -96,6 +96,10 @@
                 @endif
             @endif
 
+            @if($financeBadges['general_cashier'] ?? false)
+                <li><a href="{{ route('courier-bonuses.payouts') }}" class="{{ $active('courier-bonuses.payouts') }}"><span class="icon material-icons">payments</span><span class="text">Primes livreurs · caisse générale @if(($financeBadges['courier_bonus_payouts'] ?? 0) > 0)<span class="badge badge-pill badge-danger">{{ $financeBadges['courier_bonus_payouts'] > 99 ? '99+' : $financeBadges['courier_bonus_payouts'] }}</span>@endif</span></a></li>
+            @endif
+
             @if($showTontines && !$hasTontineAccountingMenu)
                 <li>
                     <a href="#tontineAccountingCollapse" class="{{ $active('finance.tontines.*') }}" data-toggle="collapse" aria-expanded="{{ request()->routeIs('finance.tontines.*') ? 'true' : 'false' }}">

@@ -122,14 +122,17 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware(['role:ADMINUSER,MNG'])->prefix('primes-livreurs')->name('courier-bonuses.')->group(function () {
         Route::get('/', [CourierWeeklyBonusController::class, 'index'])->name('index');
-        Route::get('/retraits', [CourierBonusPayoutController::class, 'index'])->middleware('role:MNG')->name('payouts');
-        Route::post('/retraits/{payout}/decision', [CourierBonusPayoutController::class, 'handle'])->whereNumber('payout')->middleware('role:MNG')->name('payouts.handle');
         Route::post('/semaines', [CourierWeeklyBonusController::class, 'storeWeek'])->name('weeks.store');
         Route::post('/{week}/saisies', [CourierWeeklyBonusController::class, 'saveInputs'])->whereNumber('week')->middleware('role:MNG')->name('inputs.save');
         Route::post('/{week}/retards/{order}', [CourierWeeklyBonusController::class, 'saveLateException'])->whereNumber('week')->middleware('role:MNG')->name('late-exceptions.store');
         Route::post('/{week}/valider', [CourierWeeklyBonusController::class, 'validateWeek'])->whereNumber('week')->middleware('role:MNG')->name('validate');
-        Route::post('/{week}/decision', [CourierWeeklyBonusController::class, 'decide'])->whereNumber('week')->middleware('role:ADMINUSER')->name('decide');
+        Route::post('/{week}/decision', [CourierWeeklyBonusController::class, 'decide'])->whereNumber('week')->middleware('role:MNG')->name('decide');
         Route::get('/{week}/export', [CourierWeeklyBonusController::class, 'export'])->whereNumber('week')->name('export');
+    });
+
+    Route::middleware(['role:MNG,SCR,VDS,CSA,COMPTABLE,CALLCENTER,RCM,GRO'])->prefix('primes-livreurs')->name('courier-bonuses.')->group(function () {
+        Route::get('/retraits', [CourierBonusPayoutController::class, 'index'])->name('payouts');
+        Route::post('/retraits/{payout}/decision', [CourierBonusPayoutController::class, 'handle'])->whereNumber('payout')->name('payouts.handle');
     });
 
     Route::middleware(['role:LVS'])->prefix('courier/push')->name('courier.push.')->group(function () {

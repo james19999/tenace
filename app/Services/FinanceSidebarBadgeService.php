@@ -10,6 +10,7 @@ use App\Models\FinanceGeneralCashSetting;
 use App\Models\FinanceSupplierInvoice;
 use App\Models\StockLocation;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 class FinanceSidebarBadgeService
 {
@@ -102,6 +103,9 @@ class FinanceSidebarBadgeService
         $counts = [
             'treasury' => $isAdmin ? $closures->count() : 0,
             'remittances' => $remittances->count(),
+            'courier_bonus_payouts' => $isCashier
+                ? DB::table('courier_bonus_payout_requests')->whereIn('status', ['requested', 'approved'])->count()
+                : 0,
             'expenses' => $expenses->count() + ($isCashier ? FinanceEquipmentPurchaseRequest::query()->where(function ($purchaseQueue): void {
                 $purchaseQueue->where('status', 'authorized_to_pay')
                     ->orWhere(fn ($receiptQueue) => $receiptQueue->where('status', 'submitted_for_review')

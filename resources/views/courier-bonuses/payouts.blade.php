@@ -6,7 +6,7 @@
         <a href="{{ route('courier-bonuses.index') }}"><span class="material-icons" aria-hidden="true">arrow_back</span> Primes des livreurs</a>
         <span>PAIEMENT DES PRIMES HEBDOMADAIRES</span>
         <h1>Demandes de retrait</h1>
-        <p>Vérifie la demande puis confirme uniquement après avoir remis l’argent au livreur.</p>
+        <p>Le caissier général autorise le retrait, puis confirme la remise après avoir donné l’argent au livreur.</p>
     </header>
     @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
@@ -15,17 +15,22 @@
         @forelse($requests as $item)
             <article class="bonus-payout-item status-{{ $item->status }}">
                 <div class="bonus-payout-person"><span class="material-icons" aria-hidden="true">badge</span><div><strong>{{ $item->courier_name }}</strong><small>{{ $item->courier_phone ?: 'Téléphone non renseigné' }}</small></div></div>
-                <div class="bonus-payout-amount"><strong>{{ number_format($item->amount,0,',',' ') }} F CFA</strong><small>Semaine du {{ \Carbon\Carbon::parse($item->week_start)->format('d/m') }} au {{ \Carbon\Carbon::parse($item->week_end)->format('d/m/Y') }}</small></div>
-                <div class="bonus-payout-state"><b>{{ ['requested'=>'À traiter','paid'=>'Argent remis','rejected'=>'Refusée'][$item->status] ?? $item->status }}</b><small>Demande du {{ \Carbon\Carbon::parse($item->requested_at)->format('d/m/Y à H:i') }}</small>@if($item->handler_name)<small>Traité par {{ $item->handler_name }} · {{ \Carbon\Carbon::parse($item->handled_at)->format('d/m/Y à H:i') }}</small>@endif @if($item->manager_note)<small>{{ $item->manager_note }}</small>@endif</div>
+                <div class="bonus-payout-amount"><strong>{{ number_format($item->amount,0,',',' ') }} F CFA</strong><small>Semaine du {{ \Carbon\Carbon::parse($item->week_start)->format('d/m') }} au {{ \Carbon\Carbon::parse($item->week_end)->format('d/m/Y') }}</small>@if($item->shop_name)<small>Boutique de rattachement : {{ $item->shop_name }}</small>@endif</div>
+                <div class="bonus-payout-state"><b>{{ ['requested'=>'À autoriser','approved'=>'Autorisée · à retirer','paid'=>'Argent remis','rejected'=>'Refusée'][$item->status] ?? $item->status }}</b><small>Demande du {{ \Carbon\Carbon::parse($item->requested_at)->format('d/m/Y à H:i') }}</small>@if($item->handler_name)<small>Dernière action par {{ $item->handler_name }} · {{ \Carbon\Carbon::parse($item->handled_at)->format('d/m/Y à H:i') }}</small>@endif @if($item->manager_note)<small>{{ $item->manager_note }}</small>@endif</div>
                 @if($item->status === 'requested')
                     <div class="bonus-payout-actions">
-                        <form method="post" action="{{ route('courier-bonuses.payouts.handle',$item->id) }}" data-app-confirm-title="Confirmer la remise ?" data-app-confirm-message="Confirme que {{ $item->courier_name }} a reçu {{ number_format($item->amount,0,',',' ') }} F CFA en main propre." data-app-confirm-label="Confirmer la remise">@csrf<input type="hidden" name="decision" value="paid"><button class="bonus-payout-confirm"><span class="material-icons" aria-hidden="true">payments</span>Confirmer la remise</button></form>
+                        <form method="post" action="{{ route('courier-bonuses.payouts.handle',$item->id) }}" data-app-confirm-title="Autoriser ce retrait ?" data-app-confirm-message="{{ $item->courier_name }} pourra retirer {{ number_format($item->amount,0,',',' ') }} F CFA à la caisse générale." data-app-confirm-label="Autoriser le retrait">@csrf<input type="hidden" name="decision" value="approved"><button class="bonus-payout-confirm"><span class="material-icons" aria-hidden="true">check_circle</span>Autoriser le retrait</button></form>
                         <form method="post" action="{{ route('courier-bonuses.payouts.handle',$item->id) }}">@csrf<input type="hidden" name="decision" value="rejected"><input name="manager_note" minlength="3" maxlength="1000" placeholder="Motif si la demande est incorrecte" required><button class="bonus-payout-reject">Refuser</button></form>
+                    </div>
+                @elseif($item->status === 'approved')
+                    <div class="bonus-payout-actions">
+                        <form method="post" action="{{ route('courier-bonuses.payouts.handle',$item->id) }}" data-app-confirm-title="Confirmer la remise ?" data-app-confirm-message="Confirme que tu as remis {{ number_format($item->amount,0,',',' ') }} F CFA à {{ $item->courier_name }} à la caisse générale." data-app-confirm-label="Confirmer la remise">@csrf<input type="hidden" name="decision" value="paid"><button class="bonus-payout-confirm"><span class="material-icons" aria-hidden="true">payments</span>Confirmer la remise</button></form>
+                        <form method="post" action="{{ route('courier-bonuses.payouts.handle',$item->id) }}">@csrf<input type="hidden" name="decision" value="rejected"><input name="manager_note" minlength="3" maxlength="1000" placeholder="Motif d’annulation de l’autorisation" required><button class="bonus-payout-reject">Annuler l’autorisation</button></form>
                     </div>
                 @endif
             </article>
         @empty
-            <div class="bonus-payout-empty"><span class="material-icons" aria-hidden="true">task_alt</span><strong>Aucune demande pour le moment</strong><p>Les demandes de retrait des livreurs apparaîtront ici après la clôture et l’approbation d’une semaine.</p></div>
+            <div class="bonus-payout-empty"><span class="material-icons" aria-hidden="true">task_alt</span><strong>Aucune demande pour le moment</strong><p>Les demandes apparaîtront à la caisse générale après la validation hebdomadaire du manager et la demande de retrait du livreur.</p></div>
         @endforelse
     </section>
     @if($requests->hasPages())<div class="bonus-payout-pagination">{{ $requests->links() }}</div>@endif
