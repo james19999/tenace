@@ -380,8 +380,7 @@
                         @error('delivery_phone') <div class="invalid-feedback">{{ $message }}</div> @enderror
                       </div>
                       <div>
-                        <label for="order-delivery-location">Lien Google Maps <span class="od-optional">Facultatif</span></label>
-                        <input id="order-delivery-location" type="url" class="form-control @error('delivery_location_url') is-invalid @enderror" name="delivery_location_url" maxlength="2048" value="{{ old('delivery_location_url', $Orders->delivery_location_url) }}" placeholder="Lien de position partagé par la cliente">
+                        <input id="order-delivery-location" type="hidden" name="delivery_location_url" value="{{ old('delivery_location_url', $Orders->delivery_location_url) }}">
                         @error('delivery_location_url') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         @include('orders.partials.delivery-location-search', ['addressInputId' => 'order-delivery-address', 'mapUrlInputId' => 'order-delivery-location', 'countryCode' => $Orders->shipping_country ?: 'TG'])
                       </div>
