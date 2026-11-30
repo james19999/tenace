@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\FinanceCashMovement;
 use App\Models\FinanceCashClosure;
+use App\Models\FinanceCashRemittance;
 use App\Models\StockLocation;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -171,17 +172,13 @@ class FinanceCashLedgerService
         });
     }
 
-    public function expectedShopCash(int $locationId, string $from, string $to): int
+    public function deliveredSalesForShopPeriod(int $locationId, string $from, string $to): int
     {
-        return $this->shopRemittanceSummary($locationId, $from, $to)['remaining_to_remit'];
+        return $this->deliveredSalesSummary($locationId, $from, $to)['remaining_to_remit'];
     }
 
-    /**
-     * Reconcile the delivered-sales turnover for a shop with cash already
-     * handed over. Any delivered sales not covered by a handover remain due,
-     * including sales from earlier periods that were never remitted.
-     */
-    public function shopRemittanceSummary(int $locationId, string $from, string $to): array
+    /** Calculate delivered sales and confirmed remittances for the selected location and dates. */
+    public function deliveredSalesSummary(int $locationId, string $from, string $to): array
     {
         $location = StockLocation::query()->whereKey($locationId)->where('type', 'shop')->firstOrFail();
         $periodStart = \Illuminate\Support\Carbon::parse($from)->startOfDay();
@@ -229,23 +226,18 @@ class FinanceCashLedgerService
 
         $periodSales = (int) round((float) (clone $sales)
             ->whereBetween('o.delivered_at', [$periodStart, $periodEnd])->sum(DB::raw($amountColumn)));
-        $previousSales = (int) round((float) (clone $sales)
-            ->where('o.delivered_at', '<', $periodStart)->sum(DB::raw($amountColumn)));
-        $handoversBeforePeriod = (int) FinanceCashMovement::query()
-            ->where('stock_location_id', $locationId)->where('movement_type', 'remittance_handover')
-            ->where('from_custody', 'shop')->where('to_custody', 'transit')
-            ->where('occurred_at', '<', $periodStart)->sum('amount');
-        $handoversDuringPeriod = (int) FinanceCashMovement::query()
-            ->where('stock_location_id', $locationId)->where('movement_type', 'remittance_handover')
-            ->where('from_custody', 'shop')->where('to_custody', 'transit')
-            ->whereBetween('occurred_at', [$periodStart, $periodEnd])->sum('amount');
-        $previousOutstanding = max(0, $previousSales - $handoversBeforePeriod);
+        $confirmedRemittances = (int) FinanceCashRemittance::query()
+            ->where('stock_location_id', $locationId)
+            ->where('status', 'received')
+            ->whereNotNull('received_at')
+            ->whereDate('period_start', '>=', $periodStart->toDateString())
+            ->whereDate('period_end', '<=', $periodEnd->toDateString())
+            ->sum('handed_over_amount');
 
         return [
             'period_sales' => $periodSales,
-            'previous_outstanding' => $previousOutstanding,
-            'remitted_during_period' => $handoversDuringPeriod,
-            'remaining_to_remit' => max(0, $previousOutstanding + $periodSales - $handoversDuringPeriod),
+            'confirmed_remittances' => $confirmedRemittances,
+            'remaining_to_remit' => max(0, $periodSales - $confirmedRemittances),
         ];
     }
 

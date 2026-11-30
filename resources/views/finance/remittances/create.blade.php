@@ -39,15 +39,12 @@
                         <span>Chiffre d’affaires livré sur la période</span>
                         <strong id="period-sales">Calcul en cours…</strong>
                         <small>Commandes livrées dans la boutique entre les dates choisies, comme sur le tableau de bord.</small>
-                        <div class="remittance-cash-breakdown">
-                            <span>Reliquat des périodes précédentes</span><strong id="previous-outstanding">—</strong>
-                            <span>Remises déjà confiées pendant la période</span><strong id="remitted-during-period">—</strong>
-                        </div>
-                        <div class="remittance-cash-due"><span>Total restant à remettre</span><strong id="expected-amount">Calcul en cours…</strong></div>
+                        <div class="remittance-confirmed-row"><span>Remises déjà confirmées dans cette période</span><strong id="confirmed-remittances">Calcul en cours…</strong></div>
+                        <div class="remittance-remaining-row"><span>Reste à remettre pour cette période</span><strong id="remaining-to-remit">Calcul en cours…</strong></div>
                     </div>
                     <label class="remittance-cash-entry">Montant réellement remis (F CFA)
                         <input class="form-control" type="number" name="handed_over_amount" id="handed-over-amount" min="0" step="1" value="{{ old('handed_over_amount') }}" data-user-edited="{{ old('handed_over_amount') !== null ? '1' : '0' }}" required>
-                        <small>Le montant prérempli inclut le chiffre d’affaires non encore remis, y compris le reliquat des périodes précédentes. Saisis le montant effectivement compté.</small>
+                        <small>Le montant prérempli déduit les remises déjà confirmées pour cette période. Saisis le montant effectivement compté et remis.</small>
                     </label>
                 </div>
 
@@ -74,24 +71,23 @@
                     <textarea class="form-control" name="notes" rows="2">{{ old('notes') }}</textarea>
                 </label>
             </div>
-            <div class="finance-signature-note"><span class="material-icons">draw</span><span>Le bon indiquera le montant réellement remis que tu as saisi, le chiffre d’affaires livré de la période et le reliquat antérieur. Tu le signes comme responsable {{ $isWholesaleManager ? 'du grossiste' : 'de boutique' }} ; l’autre personne confirmera ensuite la prise en charge.</span></div>
+            <div class="finance-signature-note"><span class="material-icons">draw</span><span>Le bon indiquera le montant réellement remis que tu as saisi et le chiffre d’affaires des commandes livrées pendant la période. Tu le signes comme responsable {{ $isWholesaleManager ? 'du grossiste' : 'de boutique' }} ; l’autre personne confirmera ensuite la prise en charge.</span></div>
             <button class="btn btn-primary" type="submit" id="remittance-submit" disabled>Créer et signer le bon</button>
         </form>
     </section>
 </div>
 
 <style>
-    .finance-page{max-width:1150px;padding:18px 22px 40px}.finance-page-heading{margin-bottom:18px}.finance-page-heading h1{font-weight:800;margin:8px 0}.finance-page-heading p{color:#758194}.finance-panel{padding:24px;background:#fff;border:1px solid #e1e5eb}.finance-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.finance-form-grid>label{font-weight:700;color:#465164}.finance-form-grid small{display:block;font-weight:400;color:#758194;margin-top:5px}.finance-form-wide{grid-column:1/-1}.remittance-cash-summary{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:18px;border:1px solid #e1e5eb;background:#f8f9fb;padding:20px}.remittance-cash-item>span,.remittance-cash-due>span{display:block;color:#59677a;font-weight:750;margin:0 0 7px}.remittance-cash-item>strong{display:block;font-size:28px;line-height:1.25;color:#292d38}.remittance-cash-item small,.remittance-cash-entry small{display:block;color:#758194;margin-top:6px;font-weight:400;line-height:1.45}.remittance-cash-breakdown{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;margin-top:16px;color:#59677a;font-size:13px}.remittance-cash-breakdown strong{text-align:right;color:#292d38}.remittance-cash-due{margin-top:16px;padding-top:13px;border-top:1px solid #dfe3e9}.remittance-cash-due>strong{display:block;color:#851b1b;font-size:24px;line-height:1.25}.remittance-cash-entry{display:block;color:#465164;font-weight:700}.remittance-cash-entry input{margin-top:7px}.finance-signature-note{display:flex;gap:12px;background:#f5f8f5;padding:13px;margin:20px 0;color:#4f5b6a}.finance-signature-note .material-icons{color:#187b2a}@media(max-width:700px){.finance-page{padding:10px}.finance-panel{padding:16px}.finance-form-grid,.remittance-cash-summary{grid-template-columns:1fr}.finance-form-wide{grid-column:auto}.remittance-cash-item>strong,.remittance-cash-due>strong{font-size:23px}}
+    .finance-page{max-width:1150px;padding:18px 22px 40px}.finance-page-heading{margin-bottom:18px}.finance-page-heading h1{font-weight:800;margin:8px 0}.finance-page-heading p{color:#758194}.finance-panel{padding:24px;background:#fff;border:1px solid #e1e5eb}.finance-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.finance-form-grid>label{font-weight:700;color:#465164}.finance-form-grid small{display:block;font-weight:400;color:#758194;margin-top:5px}.finance-form-wide{grid-column:1/-1}.remittance-cash-summary{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:18px;border:1px solid #e1e5eb;background:#f8f9fb;padding:20px}.remittance-cash-item>span{display:block;color:#59677a;font-weight:750;margin:0 0 7px}.remittance-cash-item>strong{display:block;font-size:28px;line-height:1.25;color:#292d38}.remittance-cash-item small,.remittance-cash-entry small{display:block;color:#758194;margin-top:6px;font-weight:400;line-height:1.45}.remittance-confirmed-row,.remittance-remaining-row{display:flex;justify-content:space-between;gap:12px;margin-top:12px;color:#59677a;font-size:13px;line-height:1.4}.remittance-confirmed-row strong,.remittance-remaining-row strong{flex:none;color:#292d38;text-align:right}.remittance-remaining-row{padding-top:10px;border-top:1px solid #dfe3e9;font-weight:750}.remittance-remaining-row strong{color:#851b1b}.remittance-cash-entry{display:block;color:#465164;font-weight:700}.remittance-cash-entry input{margin-top:7px}.finance-signature-note{display:flex;gap:12px;background:#f5f8f5;padding:13px;margin:20px 0;color:#4f5b6a}.finance-signature-note .material-icons{color:#187b2a}@media(max-width:700px){.finance-page{padding:10px}.finance-panel{padding:16px}.finance-form-grid,.remittance-cash-summary{grid-template-columns:1fr}.finance-form-wide{grid-column:auto}.remittance-cash-item>strong{font-size:23px}}
 </style>
 <script>
     (() => {
         const locationInput = document.getElementById('remittance-location');
         const startInput = document.getElementById('period-start');
         const endInput = document.getElementById('period-end');
-        const expectedOutput = document.getElementById('expected-amount');
         const periodSalesOutput = document.getElementById('period-sales');
-        const previousOutstandingOutput = document.getElementById('previous-outstanding');
-        const remittedDuringPeriodOutput = document.getElementById('remitted-during-period');
+        const confirmedRemittancesOutput = document.getElementById('confirmed-remittances');
+        const remainingOutput = document.getElementById('remaining-to-remit');
         const handedOverInput = document.getElementById('handed-over-amount');
         const submitButton = document.getElementById('remittance-submit');
         let requestVersion = 0;
@@ -107,13 +103,15 @@
         async function refreshExpectedAmount() {
             const version = ++requestVersion;
             submitButton.disabled = true;
-            expectedOutput.textContent = 'Calcul en cours…';
+            periodSalesOutput.textContent = 'Calcul en cours…';
+            confirmedRemittancesOutput.textContent = 'Calcul en cours…';
+            remainingOutput.textContent = 'Calcul en cours…';
             if (!locationInput.value || !startInput.value || !endInput.value) {
-                expectedOutput.textContent = 'Sélectionne la boutique et la période.';
+                periodSalesOutput.textContent = 'Sélectionne la boutique et la période.';
                 return;
             }
             if (!isValidPeriod()) {
-                expectedOutput.textContent = 'Vérifie les dates de la période.';
+                periodSalesOutput.textContent = 'Vérifie les dates de la période.';
                 return;
             }
             const query = new URLSearchParams({
@@ -129,17 +127,15 @@
                 const result = await response.json();
                 if (version !== requestVersion) return;
                 periodSalesOutput.textContent = money(Number(result.period_sales));
-                previousOutstandingOutput.textContent = money(Number(result.previous_outstanding));
-                remittedDuringPeriodOutput.textContent = money(Number(result.remitted_during_period));
-                expectedOutput.textContent = money(Number(result.expected_amount));
+                confirmedRemittancesOutput.textContent = money(Number(result.confirmed_remittances));
+                remainingOutput.textContent = money(Number(result.expected_amount));
                 if (!amountEdited) handedOverInput.value = String(Math.round(Number(result.expected_amount)));
                 submitButton.disabled = false;
             } catch (error) {
                 if (version !== requestVersion) return;
                 periodSalesOutput.textContent = 'Indisponible';
-                previousOutstandingOutput.textContent = '—';
-                remittedDuringPeriodOutput.textContent = '—';
-                expectedOutput.textContent = 'Impossible de récupérer le montant de cette période.';
+                confirmedRemittancesOutput.textContent = '—';
+                remainingOutput.textContent = 'Indisponible';
             }
         }
 

@@ -39,7 +39,7 @@ class FinanceCashRemittanceService
                 throw ValidationException::withMessages(['collector_id' => 'Le responsable de la caisse et la personne qui récupère les fonds doivent confirmer avec leurs comptes respectifs.']);
             }
 
-            $expected = $this->ledger->expectedShopCash((int) $location->id, $data['period_start'], $data['period_end']);
+            $expected = $this->ledger->deliveredSalesForShopPeriod((int) $location->id, $data['period_start'], $data['period_end']);
             $remittance = FinanceCashRemittance::query()->create([
                 'reference' => 'TMP-'.Str::uuid(),
                 'stock_location_id' => $location->id,
