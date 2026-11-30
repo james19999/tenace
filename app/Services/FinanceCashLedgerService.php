@@ -173,10 +173,66 @@ class FinanceCashLedgerService
 
     public function expectedShopCash(int $locationId, string $from, string $to): int
     {
-        // Use the physical cash balance. Remittances made during this period
-        // are already included in its outflows; only remittances made after
-        // the selected period need an extra deduction for historical reports.
-        return $this->shopCashSummary($locationId, $from, $to)['closing_balance'];
+        return $this->shopRemittanceSummary($locationId, $from, $to)['remaining_to_remit'];
+    }
+
+    /**
+     * Reconcile the delivered-sales turnover for a shop with cash already
+     * handed over. Any delivered sales not covered by a handover remain due,
+     * including sales from earlier periods that were never remitted.
+     */
+    public function shopRemittanceSummary(int $locationId, string $from, string $to): array
+    {
+        $location = StockLocation::query()->whereKey($locationId)->where('type', 'shop')->firstOrFail();
+        $periodStart = \Illuminate\Support\Carbon::parse($from)->startOfDay();
+        $periodEnd = \Illuminate\Support\Carbon::parse($to)->endOfDay();
+        $rules = app(StockModuleSettingsService::class)->rules();
+        $isWholesale = (int) ($rules['wholesale_sales_location_id'] ?? 0) === $locationId;
+        $amountColumn = $isWholesale ? 'o.subtotal' : 'o.total';
+
+        $sales = DB::table('orders as o')
+            ->where('o.status', 'delivered')
+            ->where('o.is_wholesale', $isWholesale)
+            ->whereNotNull('o.delivered_at')
+            ->where(function ($scope) use ($location, $locationId): void {
+                if ($location->responsible_user_id) {
+                    $scope->where('o.created_user', $location->responsible_user_id)
+                        ->orWhere('o.order_by', $location->responsible_user_id);
+                }
+                $scope->orWhereExists(function ($movements) use ($locationId): void {
+                    $movements->selectRaw('1')->from('stock_movements as sm')
+                        ->join('stock_movement_lines as sml', 'sml.movement_id', '=', 'sm.id')
+                        ->whereColumn('sm.order_id', 'o.id')->where('sm.type', 'sale')
+                        ->where('sm.status', 'posted')->where('sml.location_id', $locationId);
+                })->orWhereExists(function ($payments) use ($locationId): void {
+                    $payments->selectRaw('1')->from('finance_cash_movements as fcm')
+                        ->join('order_payments as op', 'op.id', '=', 'fcm.source_id')
+                        ->whereColumn('op.order_id', 'o.id')->where('fcm.stock_location_id', $locationId)
+                        ->where('fcm.movement_type', 'sale_cash_received')
+                        ->where('fcm.source_type', 'order_payment');
+                });
+            });
+
+        $periodSales = (int) round((float) (clone $sales)
+            ->whereBetween('o.delivered_at', [$periodStart, $periodEnd])->sum(DB::raw($amountColumn)));
+        $previousSales = (int) round((float) (clone $sales)
+            ->where('o.delivered_at', '<', $periodStart)->sum(DB::raw($amountColumn)));
+        $handoversBeforePeriod = (int) FinanceCashMovement::query()
+            ->where('stock_location_id', $locationId)->where('movement_type', 'remittance_handover')
+            ->where('from_custody', 'shop')->where('to_custody', 'transit')
+            ->where('occurred_at', '<', $periodStart)->sum('amount');
+        $handoversDuringPeriod = (int) FinanceCashMovement::query()
+            ->where('stock_location_id', $locationId)->where('movement_type', 'remittance_handover')
+            ->where('from_custody', 'shop')->where('to_custody', 'transit')
+            ->whereBetween('occurred_at', [$periodStart, $periodEnd])->sum('amount');
+        $previousOutstanding = max(0, $previousSales - $handoversBeforePeriod);
+
+        return [
+            'period_sales' => $periodSales,
+            'previous_outstanding' => $previousOutstanding,
+            'remitted_during_period' => $handoversDuringPeriod,
+            'remaining_to_remit' => max(0, $previousOutstanding + $periodSales - $handoversDuringPeriod),
+        ];
     }
 
     /**

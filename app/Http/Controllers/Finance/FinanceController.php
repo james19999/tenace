@@ -271,12 +271,17 @@ class FinanceController extends Controller
         }
         $location = $locationQuery->firstOrFail();
 
+        $summary = $this->ledger->shopRemittanceSummary(
+            (int) $location->id,
+            $data['period_start'],
+            $data['period_end'],
+        );
+
         return response()->json([
-            'expected_amount' => $this->ledger->expectedShopCash(
-                (int) $location->id,
-                $data['period_start'],
-                $data['period_end'],
-            ),
+            'expected_amount' => $summary['remaining_to_remit'],
+            'period_sales' => $summary['period_sales'],
+            'previous_outstanding' => $summary['previous_outstanding'],
+            'remitted_during_period' => $summary['remitted_during_period'],
         ]);
     }
 
