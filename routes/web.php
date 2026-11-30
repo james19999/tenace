@@ -111,7 +111,7 @@ Route::post('/store/pathner',[DashboarController::class,'store_pathner'])->name(
 
 
 Route::middleware(['auth'])->group(function () {
-    Route::middleware(['role:ADMINUSER'])->prefix('livreurs/temps-reel')->name('courier-live-map.')->group(function () {
+    Route::middleware(['role:ADMINUSER,MNG,SCR'])->prefix('livreurs/temps-reel')->name('courier-live-map.')->group(function () {
         Route::get('/', [\App\Http\Controllers\CourierLiveMapController::class, 'index'])->name('index');
         Route::get('/positions', [\App\Http\Controllers\CourierLiveMapController::class, 'positions'])->middleware('throttle:30,1')->name('positions');
     });

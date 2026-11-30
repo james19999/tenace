@@ -13,14 +13,16 @@ class CourierLiveMapController extends Controller
 {
     private const MAX_LOCATION_AGE_MINUTES = 3;
 
-    public function index(): View
+    public function index(Request $request): View
     {
+        $this->authorizeViewer($request);
+
         return view('courier-live-map.index');
     }
 
     public function positions(Request $request): JsonResponse
     {
-        abort_unless($request->user()?->user_type === User::ROLE_ADMIN, 403);
+        $this->authorizeViewer($request);
 
         $cutoff = now()->subMinutes(self::MAX_LOCATION_AGE_MINUTES);
         // The table stores only the latest opted-in position per courier. Remove expired
@@ -80,5 +82,14 @@ class CourierLiveMapController extends Controller
             'updated_at' => now()->toIso8601String(),
             'freshness_minutes' => self::MAX_LOCATION_AGE_MINUTES,
         ])->header('Cache-Control', 'no-store, private');
+    }
+
+    private function authorizeViewer(Request $request): void
+    {
+        abort_unless(in_array($request->user()?->user_type, [
+            User::ROLE_ADMIN,
+            User::ROLE_MANAGER,
+            User::ROLE_SECRETARY,
+        ], true), 403);
     }
 }
