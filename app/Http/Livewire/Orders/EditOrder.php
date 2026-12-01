@@ -63,7 +63,10 @@ class EditOrder extends Component
                 $this->relaunchCourierId = (int) $previousCourier->id;
             }
         }
-        $this->relaunchDate = (string) ($order->date_order ?: now()->toDateString());
+        $originalDeliveryDate = substr((string) ($order->date_order ?: now()->toDateString()), 0, 10);
+        $this->relaunchDate = $this->relaunch && $originalDeliveryDate < today()->toDateString()
+            ? today()->toDateString()
+            : $originalDeliveryDate;
         $this->relaunchTime = (string) ($order->time ?: now()->format('H:i'));
         $this->deliveryAddress = (string) ($order->delivery_address ?: $order->costumer?->adresse ?: '');
         $this->deliveryPhone = (string) ($order->delivery_phone ?? '');
@@ -449,7 +452,9 @@ class EditOrder extends Component
                 $this->order->user_id = (string) $relaunchCourier->id;
                 $this->order->status_order = true;
                 $this->order->take = true;
-                $this->order->brouillon = false;
+                // `brouillon = 1` marque les commandes publiées dans la liste
+                // de gestion et dans les vues de suivi du personnel.
+                $this->order->brouillon = true;
                 $this->order->delivery_waiting = false;
                 $this->order->assigned_at = now();
                 $this->order->courier_departed_at = null;
@@ -506,7 +511,7 @@ class EditOrder extends Component
 
 
         if ($this->relaunch) {
-            return redirect()->route('order')->with('success', 'Commande modifiée et publiée à nouveau pour les livreurs.');
+            return redirect()->route('order', ['ordersTab' => 'assigned'])->with('success', 'Commande modifiée, réattribuée et publiée à nouveau pour les livreurs.');
         }
 
         session()->flash('success', 'Commande modifiée avec succès');

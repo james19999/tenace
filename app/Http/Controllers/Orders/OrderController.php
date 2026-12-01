@@ -84,7 +84,20 @@ class OrderController extends Controller
         $today = Carbon::today();
         $tomorrow = $today->copy()->addDay();
         $dashboardOrders = fn () => Order::with(['costumer', 'user'])
-            ->where('brouillon', 1)
+            ->where(function ($published) {
+                $published->where('brouillon', 1)
+                    // Compatibilité avec les commandes relancées avant la
+                    // correction du drapeau brouillon/publication.
+                    ->orWhere(function ($relaunch) {
+                        $relaunch->where('brouillon', 0)
+                            ->where('status', 'ordered')
+                            ->where('status_order', true)
+                            ->where('take', true)
+                            ->whereNotNull('user_id')
+                            ->where('user_id', '!=', '')
+                            ->whereNotNull('assigned_at');
+                    });
+            })
             ->when($search !== '', $applySearch)
             ->when($wholesaleOnly, fn ($query) => $query->where('is_wholesale', true))
             ->when($ownWholesaleOnly, fn ($query) => $query->where('created_user', Auth::id()))

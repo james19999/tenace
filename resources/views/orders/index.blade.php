@@ -2,7 +2,7 @@
 
 @section('content')
     @php
-        $activeOrdersTab = request()->query('ordersTab', 'created');
+        $activeOrdersTab = request()->query('ordersTab', 'assigned');
         $tabs = [
             'created' => ['label' => 'Créées aujourd’hui', 'orders' => $createdTodayOrders],
             'delivery' => ['label' => 'Livraisons prévues aujourd’hui', 'orders' => $deliveryTodayOrders],
