@@ -118,7 +118,7 @@ class EmployeePayrollController extends Controller
             $courierPayoutHistory = DB::table('courier_bonus_payout_requests as r')
                 ->join('courier_bonus_weeks as w', 'w.id', '=', 'r.week_id')->where('r.courier_id', $employee->id)
                 ->orderByDesc('r.requested_at')->limit(8)
-                ->get(['r.amount', 'r.status', 'r.requested_at', 'r.handled_at', 'r.manager_note', 'w.week_start', 'w.week_end']);
+                ->get(['r.id', 'r.amount', 'r.status', 'r.requested_at', 'r.handled_at', 'r.manager_note', 'w.week_start', 'w.week_end']);
         }
 
         return view('employees.self-service', compact('employee', 'employeeShopLocation', 'profile', 'currentPeriod', 'currentSalesBonus', 'currentSalesBonusPaid', 'hasSalesBonus', 'periods', 'advanceRequests', 'personalLoans', 'purchaseRequests', 'purchaseSetting', 'availableForAdvance', 'activePage', 'canManagePurchases', 'canCreatePurchases', 'courierBonusWeek', 'courierBonusEstimate', 'courierPayoutOptions', 'courierPayoutHistory'));

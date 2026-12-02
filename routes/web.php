@@ -134,6 +134,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/retraits', [CourierBonusPayoutController::class, 'index'])->name('payouts');
         Route::post('/retraits/{payout}/decision', [CourierBonusPayoutController::class, 'handle'])->whereNumber('payout')->name('payouts.handle');
     });
+    Route::get('/primes-livreurs/retraits/{payout}/bons', [CourierBonusPayoutController::class, 'receipt'])
+        ->whereNumber('payout')->middleware('role:MNG,SCR,VDS,CSA,COMPTABLE,CALLCENTER,RCM,GRO,LVS')->name('courier-bonuses.payouts.receipt');
 
     Route::middleware(['role:LVS'])->prefix('courier/push')->name('courier.push.')->group(function () {
         Route::get('/public-key', [CourierPushSubscriptionController::class, 'publicKey'])->name('public-key');

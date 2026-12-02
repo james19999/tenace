@@ -93,7 +93,7 @@ class CourierBonusPayoutController extends Controller
     {
         $this->authorizeGeneralCashier($request->user());
         $data = $request->validate([
-            'decision' => ['required', 'in:approved,paid,rejected'],
+            'decision' => ['required', 'in:paid,rejected'],
             'manager_note' => ['nullable', 'string', 'max:1000', 'required_if:decision,rejected'],
         ]);
 
@@ -101,11 +101,8 @@ class CourierBonusPayoutController extends Controller
             $item = DB::table('courier_bonus_payout_requests')->where('id', $payout)->lockForUpdate()->first();
             abort_unless($item, 404);
 
-            if ($data['decision'] === 'approved' && $item->status !== 'requested') {
-                throw ValidationException::withMessages(['payout' => 'Seules les demandes en attente peuvent être autorisées.']);
-            }
-            if ($data['decision'] === 'paid' && $item->status !== 'approved') {
-                throw ValidationException::withMessages(['payout' => 'Autorise d’abord la demande avant de confirmer la remise de la prime.']);
+            if ($data['decision'] === 'paid' && ! in_array($item->status, ['requested', 'approved'], true)) {
+                throw ValidationException::withMessages(['payout' => 'Seules les demandes en attente de paiement peuvent être réglées.']);
             }
             if ($data['decision'] === 'rejected' && ! in_array($item->status, ['requested', 'approved'], true)) {
                 throw ValidationException::withMessages(['payout' => 'Cette demande a déjà été traitée.']);
@@ -135,8 +132,8 @@ class CourierBonusPayoutController extends Controller
             ]);
             DB::table('courier_bonus_audits')->insert([
                 'week_id' => $item->week_id, 'actor_id' => $request->user()->id,
-                'event' => match ($status) { 'approved' => 'payout_approved', 'paid' => 'payout_handed_over', default => 'payout_rejected' },
-                'reason' => $data['manager_note'] ?? match ($status) { 'approved' => 'Demande de retrait autorisée par le caissier général.', 'paid' => 'Prime remise en espèces au livreur par le caissier général.', default => 'Demande refusée par le caissier général.' },
+                'event' => $status === 'paid' ? 'payout_handed_over' : 'payout_rejected',
+                'reason' => $data['manager_note'] ?? ($status === 'paid' ? 'Prime remise en espèces au livreur par le caissier général.' : 'Demande refusée par le caissier général.'),
                 'before_data' => json_encode(['status' => $item->status, 'amount' => (int) $item->amount], JSON_UNESCAPED_UNICODE),
                 'after_data' => json_encode(['status' => $status, 'courier_id' => (int) $item->courier_id, 'amount' => (int) $item->amount], JSON_UNESCAPED_UNICODE),
                 'created_at' => now(), 'updated_at' => now(),
@@ -145,12 +142,11 @@ class CourierBonusPayoutController extends Controller
             $courier = User::query()->find($item->courier_id);
             if ($courier) {
                 $courierMessage = match ($status) {
-                    'approved' => 'Ta demande est autorisée. Tu peux retirer '.number_format((int) $item->amount, 0, ',', ' ').' F CFA auprès du caissier général.',
-                    'paid' => 'Le caissier général a confirmé la remise de ta prime de '.number_format((int) $item->amount, 0, ',', ' ').' F CFA.',
+                    'paid' => 'Le caissier général a payé ta prime de '.number_format((int) $item->amount, 0, ',', ' ').' F CFA. Les deux bons sont disponibles dans Mon espace personnel.',
                     default => 'Ta demande de retrait a été refusée. Motif : '.($data['manager_note'] ?? 'à corriger.'),
                 };
                 $courier->notify(new FinanceWorkflowNotification(
-                    $status === 'approved' ? 'Prime autorisée à la caisse générale' : ($status === 'paid' ? 'Prime remise' : 'Demande de prime à corriger'),
+                    $status === 'paid' ? 'Prime payée à la caisse générale' : 'Demande de prime à corriger',
                     $courierMessage,
                     route('employees.self-service'),
                     'payments',
@@ -159,11 +155,31 @@ class CourierBonusPayoutController extends Controller
         });
 
         $message = match ($data['decision']) {
-            'approved' => 'Demande autorisée. Le livreur peut venir retirer sa prime à la caisse générale.',
-            'paid' => 'Remise de la prime confirmée.',
+            'paid' => 'Paiement enregistré. Les deux bons peuvent être imprimés.',
             default => 'Demande refusée. Le livreur pourra la renvoyer après correction.',
         };
         return redirect()->route('courier-bonuses.payouts')->with('success', $message);
+    }
+
+    public function receipt(Request $request, int $payout): View
+    {
+        $item = DB::table('courier_bonus_payout_requests as r')
+            ->join('courier_bonus_weeks as w', 'w.id', '=', 'r.week_id')
+            ->join('users as u', 'u.id', '=', 'r.courier_id')
+            ->leftJoin('users as h', 'h.id', '=', 'r.handled_by')
+            ->where('r.id', $payout)
+            ->select('r.*', 'w.week_start', 'w.week_end', 'u.name as courier_name', 'u.phone as courier_phone', 'h.name as cashier_name')
+            ->first();
+        abort_unless($item && $item->status === 'paid', 404);
+
+        $viewer = $request->user();
+        $isCourier = $viewer->user_type === User::ROLE_LIVREUR && (int) $viewer->id === (int) $item->courier_id;
+        $cashierId = FinanceGeneralCashSetting::query()->whereKey(1)->value('cashier_user_id');
+        $isAssignedCashier = $viewer->active && $cashierId && (int) $cashierId === (int) $viewer->id;
+        abort_unless($isCourier || $isAssignedCashier, 403, 'Ce reçu est réservé au livreur concerné et au caissier général.');
+
+        $item->receipt_number = sprintf('PRM-%s-%06d', Carbon::parse($item->week_start)->format('Y'), $item->id);
+        return view('courier-bonuses.receipt', compact('item'));
     }
 
     private function authorizeGeneralCashier(User $user): void

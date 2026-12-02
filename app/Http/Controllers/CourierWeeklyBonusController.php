@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Orders\Order;
 use App\Models\FinanceGeneralCashSetting;
 use App\Models\User;
+use App\Notifications\FinanceWorkflowNotification;
 use App\Services\EmployeeSalesBonusService;
 use App\Services\CourierWeeklyBonusCalculator;
 use Carbon\Carbon;
@@ -192,6 +193,16 @@ class CourierWeeklyBonusController extends Controller
             DB::table('courier_bonus_weeks')->where('id', $period->id)->update(['status' => 'manager_validated', 'manager_validated_by' => $request->user()->id, 'manager_validated_at' => now(), 'result_snapshot' => json_encode($snapshot, JSON_UNESCAPED_UNICODE), 'updated_at' => now()]);
             $this->audit($period->id, $previousAwards ? 'calculation_revalidated' : 'manager_validated', 'Le responsable boutique a vérifié et soumis les données au manager.', $previousAwards ?: null, ['distributed' => $result['distributed'], 'eligible_deliveries' => $result['orders']->count(), 'awards' => $newAwards]);
         });
+        $bigManagers = User::query()->with('employeeProfile')->where('user_type', User::ROLE_MANAGER)->where('active', true)->get()
+            ->filter(fn (User $user): bool => app(EmployeeSalesBonusService::class)->isBigManager($user));
+        foreach ($bigManagers as $manager) {
+            $manager->notify(new FinanceWorkflowNotification(
+                'Primes des livreurs à vérifier',
+                'Le responsable boutique a soumis les primes de la semaine du '.Carbon::parse($period->week_start)->format('d/m/Y').'.',
+                route('courier-bonuses.index', ['week' => $period->week_start]),
+                'workspace_premium',
+            ));
+        }
         return back()->with('success', 'Calcul soumis au manager pour validation finale. Les livreurs pourront demander leur prime après son approbation.');
     }
 
@@ -207,6 +218,26 @@ class CourierWeeklyBonusController extends Controller
             DB::table('courier_bonus_weeks')->where('id', $period->id)->update(['status' => $data['decision'], 'decided_by' => $request->user()->id, 'decided_at' => now(), 'decision_note' => $data['decision_note'] ?? null, 'updated_at' => now()]);
             $this->audit($period->id, $data['decision'], $data['decision'] === 'approved' ? 'Primes approuvées par le manager.' : $data['decision_note'], ['status' => $period->status], ['status' => $data['decision']]);
         });
+        if ($data['decision'] === 'approved') {
+            $awards = DB::table('courier_bonus_awards')->where('week_id', $period->id)->where('total_amount', '>', 0)->get(['courier_id', 'total_amount']);
+            foreach ($awards as $award) {
+                $courier = User::query()->find($award->courier_id);
+                $courier?->notify(new FinanceWorkflowNotification(
+                    'Ta prime hebdomadaire est validée',
+                    'Ta prime de '.number_format((int) $award->total_amount, 0, ',', ' ').' F CFA pour la semaine du '.Carbon::parse($period->week_start)->format('d/m/Y').' est disponible. Tu peux demander son retrait dans Mon espace personnel.',
+                    route('employees.self-service'),
+                    'workspace_premium',
+                ));
+            }
+        } else {
+            $submitter = User::query()->find($period->manager_validated_by);
+            $submitter?->notify(new FinanceWorkflowNotification(
+                'Correction demandée pour les primes livreurs',
+                'Le manager a demandé une correction pour la semaine du '.Carbon::parse($period->week_start)->format('d/m/Y').'. Motif : '.$data['decision_note'],
+                route('courier-bonuses.index', ['week' => $period->week_start]),
+                'edit_note',
+            ));
+        }
         return back()->with('success', $data['decision'] === 'approved' ? 'Primes approuvées par le manager. Les livreurs peuvent maintenant demander leur retrait.' : 'Calcul rejeté. Le responsable boutique peut corriger puis soumettre à nouveau.');
     }
 

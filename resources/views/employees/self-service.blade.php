@@ -38,7 +38,7 @@
         <section class="ess-card ess-bonus-card" aria-label="Prime hebdomadaire">
             <div class="ess-card-head"><span class="ess-section-icon material-icons" aria-hidden="true">workspace_premium</span><div><span class="ess-section-kicker">PRIME LIVREUR · DU LUNDI AU SAMEDI</span><h2>Ta prime cette semaine</h2><p>Le montant évolue avec tes livraisons éligibles, ta rapidité et ta présence. C’est une estimation jusqu’à la validation du manager.</p></div></div>
             <div class="ess-bonus-total"><span>Prime estimée à ce stade</span><strong>{{ number_format($courierBonusEstimate,0,',',' ') }} F CFA</strong><small>Semaine du {{ \Carbon\Carbon::parse($courierBonusWeek->week_start)->format('d/m') }} au {{ \Carbon\Carbon::parse($courierBonusWeek->week_end)->format('d/m/Y') }} · actualisée à l’ouverture de cette page</small></div>
-            <p class="ess-bonus-note"><span class="material-icons" aria-hidden="true">info</span>Le partage est recalculé pendant la semaine. Après la fin de la période, le responsable boutique vérifie les données, puis le manager valide le montant définitif.</p>
+            <p class="ess-bonus-note"><span class="material-icons" aria-hidden="true">info</span>Après la fin de la semaine, le responsable boutique vérifie les résultats et le manager valide le montant. Si tu as droit à une prime, tu recevras une notification pour demander son retrait à la caisse générale.</p>
 
             @if($courierPayoutOptions->isNotEmpty())
                 <div class="ess-bonus-withdrawals"><h3>Primes prêtes au retrait</h3>
@@ -54,13 +54,13 @@
                         @php
                             $payoutStatusLabel = match ($payoutHistory->status) {
                                 'requested' => 'En attente du caissier général',
-                                'approved' => 'Autorisé · à retirer à la caisse générale',
+                                'approved' => 'À retirer à la caisse générale',
                                 'paid' => 'Argent remis',
                                 'rejected' => 'Demande à corriger',
                                 default => 'En cours',
                             };
                         @endphp
-                        <article><div><strong>{{ number_format($payoutHistory->amount,0,',',' ') }} F CFA</strong><span>Semaine du {{ \Carbon\Carbon::parse($payoutHistory->week_start)->format('d/m') }} au {{ \Carbon\Carbon::parse($payoutHistory->week_end)->format('d/m/Y') }}</span>@if($payoutHistory->manager_note)<small>{{ $payoutHistory->manager_note }}</small>@endif</div><b class="ess-status ess-status-{{ $payoutHistory->status }}">{{ $payoutStatusLabel }}</b></article>
+                        <article><div><strong>{{ number_format($payoutHistory->amount,0,',',' ') }} F CFA</strong><span>Semaine du {{ \Carbon\Carbon::parse($payoutHistory->week_start)->format('d/m') }} au {{ \Carbon\Carbon::parse($payoutHistory->week_end)->format('d/m/Y') }}</span>@if($payoutHistory->manager_note)<small>{{ $payoutHistory->manager_note }}</small>@endif @if($payoutHistory->status === 'paid')<a class="ess-bonus-receipt-link" href="{{ route('courier-bonuses.payouts.receipt',$payoutHistory->id) }}" target="_blank" rel="noopener"><span class="material-icons" aria-hidden="true">print</span>Imprimer les deux bons</a>@endif</div><b class="ess-status ess-status-{{ $payoutHistory->status }}">{{ $payoutStatusLabel }}</b></article>
                     @endforeach
                 </div>
             @elseif($courierPayoutOptions->isEmpty())
@@ -336,4 +336,5 @@ document.querySelectorAll('.ess-material-report').forEach((form) => {
     });
 });
 </script>
+<style>.ess-bonus-receipt-link{display:inline-flex;align-items:center;gap:5px;margin-top:7px;color:var(--app-primary);font-size:11px;font-weight:800;text-decoration:none}.ess-bonus-receipt-link .material-icons{font-size:16px}</style>
 @endsection
