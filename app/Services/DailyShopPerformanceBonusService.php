@@ -14,6 +14,7 @@ use Illuminate\Support\Str;
 class DailyShopPerformanceBonusService
 {
     public const DAILY_TARGET = 536000;
+    public const MONTHLY_TARGET = 15000000;
 
     public function employeeSnapshot(User $employee, CarbonInterface $date, bool $refresh = true): array
     {
@@ -24,11 +25,17 @@ class DailyShopPerformanceBonusService
                 $this->refreshShopDay($shop, $day);
             }
         }
+        $monthlySales = (int) $shops->sum(fn (StockLocation $shop): int => $this->deliveredSalesForPeriod(
+            $shop,
+            Carbon::parse($day)->startOfMonth()->toDateString(),
+            $day,
+        ));
 
         $rows = DB::table('employee_daily_shop_bonuses as b')
             ->join('stock_locations as l', 'l.id', '=', 'b.shop_location_id')
             ->where('b.employee_id', $employee->id)
             ->whereDate('b.bonus_date', $day)
+            ->whereIn('b.shop_location_id', $shops->pluck('id'))
             ->orderBy('l.name')
             ->get(['l.id as shop_id', 'l.name as shop_name', 'b.daily_target', 'b.sales_total', 'b.bonus_amount', 'b.target_reached']);
 
@@ -56,6 +63,10 @@ class DailyShopPerformanceBonusService
             'remaining' => (int) $shopsData->sum('remaining'),
             'progress' => $shopsData->sum('target') > 0 ? min(100, round($shopsData->sum('sales') / $shopsData->sum('target') * 100, 1)) : 0,
             'bonus' => (int) $shopsData->sum('bonus'),
+            'monthly_sales' => $monthlySales,
+            'monthly_target' => self::MONTHLY_TARGET,
+            'monthly_remaining' => max(0, self::MONTHLY_TARGET - $monthlySales),
+            'monthly_progress' => min(100, round($monthlySales / self::MONTHLY_TARGET * 100, 1)),
         ];
     }
 
@@ -63,10 +74,16 @@ class DailyShopPerformanceBonusService
     {
         $from = Carbon::parse($month)->startOfMonth()->toDateString();
         $to = Carbon::parse($month)->endOfMonth()->toDateString();
+        $shops = $this->shopsForEmployee($employee);
+
+        if ($shops->isEmpty()) {
+            return collect();
+        }
 
         return DB::table('employee_daily_shop_bonuses as b')
             ->join('stock_locations as l', 'l.id', '=', 'b.shop_location_id')
             ->where('b.employee_id', $employee->id)
+            ->whereIn('b.shop_location_id', $shops->pluck('id'))
             ->whereBetween('b.bonus_date', [$from, $to])
             ->groupBy('b.bonus_date')
             ->orderByDesc('b.bonus_date')
@@ -82,22 +99,7 @@ class DailyShopPerformanceBonusService
 
     public function refreshShopDay(StockLocation $shop, string $date): void
     {
-        $locationIds = StockLocation::query()
-            ->where('is_active', true)
-            ->where(function ($query) use ($shop): void {
-                $query->whereKey($shop->id)->orWhere('parent_location_id', $shop->id);
-            })
-            ->pluck('id');
-
-        $sales = (int) round((float) Order::query()
-            ->where('status', 'delivered')->where('brouillon', 1)->where('is_wholesale', false)
-            ->whereNotNull('delivered_at')->whereDate('delivered_at', $date)
-            ->whereExists(function ($movements) use ($locationIds): void {
-                $movements->selectRaw('1')->from('stock_movements as sm')
-                    ->join('stock_movement_lines as sml', 'sml.movement_id', '=', 'sm.id')
-                    ->whereColumn('sm.order_id', 'orders.id')->where('sm.status', 'posted')
-                    ->where('sm.source_type', 'order_delivery')->whereIn('sml.location_id', $locationIds);
-            })->sum('total'));
+        $sales = $this->deliveredSalesForPeriod($shop, $date, $date);
 
         $targetReached = $sales >= self::DAILY_TARGET;
         $employees = User::query()
@@ -110,7 +112,7 @@ class DailyShopPerformanceBonusService
 
         foreach ($employees as $employee) {
             $bigManager = $employee->user_type === User::ROLE_MANAGER && $this->isBigManager($employee);
-            if (! $bigManager && (int) $resolver->forUser($employee, false)?->id !== (int) $shop->id) {
+            if ((int) $resolver->forUser($employee, false)?->id !== (int) $shop->id) {
                 continue;
             }
 
@@ -136,6 +138,26 @@ class DailyShopPerformanceBonusService
         }
     }
 
+    private function deliveredSalesForPeriod(StockLocation $shop, string $from, string $to): int
+    {
+        $locationIds = StockLocation::query()
+            ->where('is_active', true)
+            ->where(function ($query) use ($shop): void {
+                $query->whereKey($shop->id)->orWhere('parent_location_id', $shop->id);
+            })
+            ->pluck('id');
+
+        return (int) round((float) Order::query()
+            ->where('status', 'delivered')->where('brouillon', 1)->where('is_wholesale', false)
+            ->whereNotNull('delivered_at')->whereDate('delivered_at', '>=', $from)->whereDate('delivered_at', '<=', $to)
+            ->whereExists(function ($movements) use ($locationIds): void {
+                $movements->selectRaw('1')->from('stock_movements as sm')
+                    ->join('stock_movement_lines as sml', 'sml.movement_id', '=', 'sm.id')
+                    ->whereColumn('sm.order_id', 'orders.id')->where('sm.status', 'posted')
+                    ->where('sm.source_type', 'order_delivery')->whereIn('sml.location_id', $locationIds);
+            })->sum('total'));
+    }
+
     public function isBigManager(User $employee): bool
     {
         $title = Str::lower(Str::ascii((string) $employee->employeeProfile?->job_title));
@@ -145,10 +167,6 @@ class DailyShopPerformanceBonusService
 
     private function shopsForEmployee(User $employee): Collection
     {
-        if ($employee->user_type === User::ROLE_MANAGER && $this->isBigManager($employee)) {
-            return StockLocation::query()->where('type', 'shop')->where('is_active', true)->orderBy('name')->get();
-        }
-
         $shop = app(ShopSalesLocationResolver::class)->forUser($employee, false);
 
         return $shop ? collect([$shop]) : collect();
