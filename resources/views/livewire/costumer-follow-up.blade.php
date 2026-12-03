@@ -1,4 +1,5 @@
 <div>
+    @include('employees.partials.shop-daily-performance-compact')
     <div class="row mb-3">
         <div class="col-12">
             <h4 class="text-uppercase text-muted mb-1">Suivi de la clientèle</h4>

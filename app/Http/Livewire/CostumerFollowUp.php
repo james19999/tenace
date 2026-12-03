@@ -1406,6 +1406,16 @@ class CostumerFollowUp extends Component
 
     public function render()
     {
+        $shopDailyPerformance = null;
+        $shopDailyBonusMonthTotal = 0;
+        $shopDailyBonusRequest = null;
+        $currentEmployee = Auth::user();
+        if ($currentEmployee?->user_type === User::ROLE_CALL_CENTER) {
+            $dailyBonusService = app(\App\Services\DailyShopPerformanceBonusService::class);
+            $shopDailyPerformance = $dailyBonusService->employeeSnapshot($currentEmployee, now());
+            $shopDailyBonusMonthTotal = (int) $dailyBonusService->employeeMonthHistory($currentEmployee, now())->sum('bonus_amount');
+            $shopDailyBonusRequest = DB::table('employee_daily_bonus_requests')->where('employee_id', $currentEmployee->id)->whereDate('bonus_date', now()->toDateString())->first();
+        }
         $counts = $this->loadFollowUpCounts();
         $dailyStats = $this->loadDailyActivityStats();
         [$costumers, $statuses] = $this->loadFollowUpPage($dailyStats);
@@ -1448,6 +1458,9 @@ class CostumerFollowUp extends Component
             'messageTemplates' => CostumerContactMessageTemplate::where('active', true)->where('channel', $this->channel)->orderBy('name')->get(),
             'allMessageTemplates' => CostumerContactMessageTemplate::orderBy('channel')->orderBy('name')->get(),
             'selectedMessage' => $this->showContactModal && $selectedCostumer ? $this->selectedMessage($selectedCostumer) : null,
+            'shopDailyPerformance' => $shopDailyPerformance,
+            'shopDailyBonusMonthTotal' => $shopDailyBonusMonthTotal,
+            'shopDailyBonusRequest' => $shopDailyBonusRequest,
             'feedbacks' => $this->showFeedbackModal
                 ? CostumerContactHistory::with('costumer')
                     ->whereNotNull('responded_at')

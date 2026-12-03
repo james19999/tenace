@@ -64,6 +64,39 @@ class Order extends Model
                 });
             }
 
+            if ($order->wasChanged('status') && $order->status === 'delivered' && ! $order->is_wholesale) {
+                $orderId = (int) $order->getKey();
+                DB::afterCommit(static function () use ($orderId): void {
+                    try {
+                        $deliveredOrder = self::query()->find($orderId);
+                        if (! $deliveredOrder || ! $deliveredOrder->delivered_at) {
+                            return;
+                        }
+
+                        $shopIds = DB::table('stock_movement_lines as sml')
+                            ->join('stock_movements as sm', 'sm.id', '=', 'sml.movement_id')
+                            ->join('stock_locations as sl', 'sl.id', '=', 'sml.location_id')
+                            ->where('sm.order_id', $deliveredOrder->id)
+                            ->where('sm.status', 'posted')->where('sm.source_type', 'order_delivery')
+                            ->selectRaw('DISTINCT COALESCE(sl.parent_location_id, sl.id) as shop_id')
+                            ->pluck('shop_id');
+
+                        foreach ($shopIds as $shopId) {
+                            $shop = \App\Models\StockLocation::query()->whereKey($shopId)
+                                ->where('type', 'shop')->where('is_active', true)->first();
+                            if (! $shop) {
+                                continue;
+                            }
+
+                            app(\App\Services\DailyShopPerformanceBonusService::class)
+                                ->refreshShopDay($shop, $deliveredOrder->delivered_at->toDateString());
+                        }
+                    } catch (\Throwable $exception) {
+                        report($exception);
+                    }
+                });
+            }
+
             if ($order->wasChanged(['status', 'partner_order_status'])
                 && ($order->status === 'canceled' || $order->partner_order_status === 'canceled')) {
                 $orderId = (int) $order->getKey();

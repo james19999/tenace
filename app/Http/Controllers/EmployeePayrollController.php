@@ -17,6 +17,7 @@ use App\Services\FinanceCashLedgerService;
 use App\Services\FinanceExpenseWorkflowService;
 use App\Services\StockModuleSettingsService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -35,6 +36,20 @@ class EmployeePayrollController extends Controller
     public function selfServicePurchases(Request $request): View
     {
         return $this->renderSelfService($request, 'purchases');
+    }
+
+    public function dailyShopPerformance(Request $request): JsonResponse
+    {
+        $employee = $request->user();
+        abort_unless(in_array($employee->user_type, [User::ROLE_MANAGER, User::ROLE_SECRETARY, User::ROLE_CALL_CENTER], true), 403);
+        $snapshot = app(\App\Services\DailyShopPerformanceBonusService::class)->employeeSnapshot($employee, now(), false);
+        $history = app(\App\Services\DailyShopPerformanceBonusService::class)->employeeMonthHistory($employee, now());
+
+        return response()->json([
+            'snapshot' => $snapshot,
+            'month_bonus' => (int) $history->sum('bonus_amount'),
+            'today_bonus' => (int) $snapshot['bonus'],
+        ]);
     }
 
     private function renderSelfService(Request $request, string $activePage): View
@@ -61,11 +76,31 @@ class EmployeePayrollController extends Controller
             : 0;
         $currentSalesBonusPaid = (int) ($currentPeriod?->sales_bonus_paid ?? 0);
 
+        $dailyShopPerformance = null;
+        $dailyShopPerformanceHistory = collect();
+        $dailyShopBonusMonthTotal = 0;
+        $dailyShopBonusRequest = null;
+        $dailyShopBonusRequestHistory = collect();
+        $dailySalaryBonusMonthTotal = 0;
+        if ($activePage === 'payroll' && in_array($employee->user_type, [User::ROLE_MANAGER, User::ROLE_SECRETARY, User::ROLE_CALL_CENTER], true)) {
+            $dailyBonusService = app(\App\Services\DailyShopPerformanceBonusService::class);
+            $dailyShopPerformance = $dailyBonusService->employeeSnapshot($employee, now());
+            $dailyShopPerformanceHistory = $dailyBonusService->employeeMonthHistory($employee, now());
+            $dailyShopBonusMonthTotal = (int) $dailyShopPerformanceHistory->sum('bonus_amount');
+            $dailyShopBonusRequest = DB::table('employee_daily_bonus_requests')->where('employee_id', $employee->id)->whereDate('bonus_date', now()->toDateString())->first();
+            $dailyShopBonusRequestHistory = DB::table('employee_daily_bonus_requests as r')->leftJoin('users as h', 'h.id', '=', 'r.handled_by')->where('r.employee_id', $employee->id)->orderByDesc('r.bonus_date')->limit(60)->get(['r.*', 'h.name as handler_name']);
+            $dailySalaryBonusMonthTotal = (int) DB::table('employee_daily_bonus_requests')->where('employee_id', $employee->id)->where('payout_method', 'salary')->where('status', 'added_to_salary')->whereBetween('bonus_date', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])->sum('amount');
+        }
+        if ($currentPeriod) {
+            $currentPeriod->setAttribute('daily_performance_bonus_amount', $dailySalaryBonusMonthTotal);
+        }
+
         $periods = EmployeePayrollPeriod::query()->where('user_id', $employee->id)->whereNotNull('available_at')
             ->with(['payments.payer', 'staffAdvances.creator', 'staffAdvances.financeExpensePayment.expense'])
             ->orderByDesc('period_start')->limit(12)->get();
         $periods->each(function (EmployeePayrollPeriod $period) use ($employee, $salesBonusService): void {
             $salesBonusService->refreshPeriod($period);
+            $period->setAttribute('daily_performance_bonus_amount', $this->dailySalaryBonusAmount($period));
             $period->setAttribute('loan_deduction_due', $this->monthlyLoanDeductionDue($employee, $period));
         });
         $advanceRequests = FinanceExpenseRequest::query()->with(['approvals.decider', 'payments.payer'])
@@ -74,7 +109,7 @@ class EmployeePayrollController extends Controller
         $personalLoans = FinanceStaffAdvance::query()->active()->with(['repayments.receiver'])
             ->where('user_id', $employee->id)->where('advance_type', 'loan')
             ->latest('granted_on')->limit(30)->get();
-        $currentPeriodSalary = (int) ($currentPeriod?->salary_amount ?? 0) + $currentSalesBonus;
+        $currentPeriodSalary = (int) ($currentPeriod?->salary_amount ?? 0) + $currentSalesBonus + $dailySalaryBonusMonthTotal;
         $currentPaid = (int) ($currentPeriod?->payments()->where('kind', 'salary')->sum('amount') ?? 0);
         $currentAdvanced = $currentPeriod ? (int) FinanceStaffAdvance::query()->active()->where('payroll_period_id', $currentPeriod->id)->where('advance_type', 'salary_advance')->sum('amount') : 0;
         $currentPending = $currentPeriod ? (int) FinanceExpenseRequest::query()->where('staff_payroll_period_id', $currentPeriod->id)
@@ -121,7 +156,7 @@ class EmployeePayrollController extends Controller
                 ->get(['r.id', 'r.amount', 'r.status', 'r.requested_at', 'r.handled_at', 'r.manager_note', 'w.week_start', 'w.week_end']);
         }
 
-        return view('employees.self-service', compact('employee', 'employeeShopLocation', 'profile', 'currentPeriod', 'currentSalesBonus', 'currentSalesBonusPaid', 'hasSalesBonus', 'periods', 'advanceRequests', 'personalLoans', 'purchaseRequests', 'purchaseSetting', 'availableForAdvance', 'activePage', 'canManagePurchases', 'canCreatePurchases', 'courierBonusWeek', 'courierBonusEstimate', 'courierPayoutOptions', 'courierPayoutHistory'));
+        return view('employees.self-service', compact('employee', 'employeeShopLocation', 'profile', 'currentPeriod', 'currentSalesBonus', 'currentSalesBonusPaid', 'hasSalesBonus', 'periods', 'advanceRequests', 'personalLoans', 'purchaseRequests', 'purchaseSetting', 'availableForAdvance', 'activePage', 'canManagePurchases', 'canCreatePurchases', 'courierBonusWeek', 'courierBonusEstimate', 'courierPayoutOptions', 'courierPayoutHistory', 'dailyShopPerformance', 'dailyShopPerformanceHistory', 'dailyShopBonusMonthTotal', 'dailyShopBonusRequest', 'dailyShopBonusRequestHistory', 'dailySalaryBonusMonthTotal'));
     }
 
     public function requestOwnAdvance(Request $request, FinanceExpenseWorkflowService $workflow): RedirectResponse
@@ -157,7 +192,7 @@ class EmployeePayrollController extends Controller
                 ->whereIn('status', ['awaiting_finance', 'awaiting_director', 'authorized_to_pay', 'partially_paid'])
                 ->sum(DB::raw('amount - paid_amount'));
             $salesBonus = app(\App\Services\EmployeeSalesBonusService::class)->refreshPeriod($period);
-            $available = max(0, (int) $period->salary_amount + $salesBonus - $alreadyPaid - $alreadyAdvanced - $pendingAdvances - (int) $period->carried_forward_out);
+            $available = max(0, (int) $period->salary_amount + $salesBonus + $this->dailySalaryBonusAmount($period) - $alreadyPaid - $alreadyAdvanced - $pendingAdvances - (int) $period->carried_forward_out);
             if ((int) $data['amount'] > $available) {
                 throw ValidationException::withMessages(['amount' => 'Le montant dépasse le solde disponible de '.number_format($available, 0, ',', ' ').' F CFA.']);
             }
@@ -197,6 +232,7 @@ class EmployeePayrollController extends Controller
         $salesBonusService = app(\App\Services\EmployeeSalesBonusService::class);
         $periods->getCollection()->each(function (EmployeePayrollPeriod $period) use ($employee, $salesBonusService): void {
             $salesBonusService->refreshPeriod($period);
+            $period->setAttribute('daily_performance_bonus_amount', $this->dailySalaryBonusAmount($period));
             $period->setAttribute('loan_deduction_due', $this->monthlyLoanDeductionDue($employee, $period));
         });
         $pendingAdvanceAmounts = FinanceExpenseRequest::query()
@@ -314,7 +350,7 @@ class EmployeePayrollController extends Controller
         if ($wasPublished) {
             $employee->notify(new FinanceWorkflowNotification(
                 'Salaire disponible à consulter',
-                'Le DG a rendu visible le salaire et les primes de '.$period->period_start->translatedFormat('F Y').' ('.number_format((int) $period->salary_amount + (int) $period->sales_bonus_amount, 0, ',', ' ').' F CFA) dans ton espace personnel. La remise effective sera confirmée séparément.',
+                'Le DG a rendu visible le salaire et les primes de '.$period->period_start->translatedFormat('F Y').' ('.number_format((int) $period->salary_amount + (int) $period->sales_bonus_amount + $this->dailySalaryBonusAmount($period), 0, ',', ' ').' F CFA) dans ton espace personnel. La remise effective sera confirmée séparément.',
                 route('employees.self-service'),
                 'payments',
             ));
@@ -353,7 +389,8 @@ class EmployeePayrollController extends Controller
                 ->whereIn('status', ['awaiting_finance', 'awaiting_director', 'authorized_to_pay', 'partially_paid'])
                 ->sum(DB::raw('amount - paid_amount'));
             $salesBonus = app(\App\Services\EmployeeSalesBonusService::class)->refreshPeriod($locked);
-            $remaining = max(0, (int) $locked->salary_amount + $salesBonus - $alreadyPaid - $alreadyAdvanced - $pendingAdvances - (int) $locked->carried_forward_out);
+            $dailySalaryBonus = $this->dailySalaryBonusAmount($locked);
+            $remaining = max(0, (int) $locked->salary_amount + $salesBonus + $dailySalaryBonus - $alreadyPaid - $alreadyAdvanced - $pendingAdvances - (int) $locked->carried_forward_out);
             $paidAt = \Illuminate\Support\Carbon::parse($data['paid_at'])->startOfDay();
             $requestedNetAmount = (int) $data['net_amount'];
             $eligibleLoanDues = [];
@@ -374,7 +411,7 @@ class EmployeePayrollController extends Controller
                     continue;
                 }
                 $scheduled = $loan->repayment_method === 'salary_percent'
-                    ? max(1, (int) round(max(0, (int) $locked->salary_amount - (int) $locked->carry_forward_in + $salesBonus) * ((float) $loan->repayment_value / 100)))
+                    ? max(1, (int) round(max(0, (int) $locked->salary_amount - (int) $locked->carry_forward_in + $salesBonus + $dailySalaryBonus) * ((float) $loan->repayment_value / 100)))
                     : (int) $loan->repayment_value;
                 $alreadyRepaidThisMonth = (int) $loan->repayments()
                     ->where('received_at', '>=', $monthStart)
@@ -505,6 +542,7 @@ class EmployeePayrollController extends Controller
     {
         $this->authorizeAccess($payment->period->employee);
         $payment->load(['period.employee.employeeProfile', 'payer']);
+        $payment->period->setAttribute('daily_performance_bonus_amount', $this->dailySalaryBonusAmount($payment->period));
 
         return view('employees.payroll.voucher', compact('payment'));
     }
@@ -586,7 +624,7 @@ class EmployeePayrollController extends Controller
                     ->whereNotIn('id', $linkedAdvancePaymentIds)->sum('amount');
                 $paid = $salaryPaid + (int) $activeSalaryAdvances->sum('amount') + $legacyAdvances;
                 $pending = (int) ($pendingAmounts[$previousPeriod->id] ?? 0);
-                $unspent = max(0, (int) $previousPeriod->salary_amount + $previousBonus - $paid - $pending - (int) $previousPeriod->carried_forward_out);
+                $unspent = max(0, (int) $previousPeriod->salary_amount + $previousBonus + $this->dailySalaryBonusAmount($previousPeriod) - $paid - $pending - (int) $previousPeriod->carried_forward_out);
 
                 if ($unspent > 0) {
                     $previousPeriod->carried_forward_out = (int) $previousPeriod->carried_forward_out + $unspent;
@@ -645,13 +683,23 @@ class EmployeePayrollController extends Controller
                 continue;
             }
             $planned = $loan->repayment_method === 'salary_percent'
-                ? max(1, (int) round(max(0, (int) $period->salary_amount - (int) $period->carry_forward_in + (int) $period->sales_bonus_amount) * ((float) $loan->repayment_value / 100)))
+                ? max(1, (int) round(max(0, (int) $period->salary_amount - (int) $period->carry_forward_in + (int) $period->sales_bonus_amount + $this->dailySalaryBonusAmount($period)) * ((float) $loan->repayment_value / 100)))
                 : (int) $loan->repayment_value;
             $paidThisMonth = (int) $loan->repayments()->where('received_at', '>=', $monthStart)
                 ->where('received_at', '<', $monthEnd)->sum('amount');
             $total += min(max(0, $planned - $paidThisMonth), max(0, (int) $loan->amount - (int) $loan->repaid_amount));
         }
 
-        return min($total, (int) $period->salary_amount + (int) $period->sales_bonus_amount);
+        return min($total, (int) $period->salary_amount + (int) $period->sales_bonus_amount + $this->dailySalaryBonusAmount($period));
+    }
+
+    private function dailySalaryBonusAmount(EmployeePayrollPeriod $period): int
+    {
+        return (int) DB::table('employee_daily_bonus_requests')
+            ->where('employee_id', $period->user_id)
+            ->where('payout_method', 'salary')
+            ->where('status', 'added_to_salary')
+            ->whereBetween('bonus_date', [$period->period_start->copy()->startOfMonth()->toDateString(), $period->period_start->copy()->endOfMonth()->toDateString()])
+            ->sum('amount');
     }
 }

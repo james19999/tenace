@@ -134,6 +134,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/retraits', [CourierBonusPayoutController::class, 'index'])->name('payouts');
         Route::post('/retraits/{payout}/decision', [CourierBonusPayoutController::class, 'handle'])->whereNumber('payout')->name('payouts.handle');
     });
+    Route::middleware(['role:ADMINUSER,MNG,SCR,VDS,CSA,COMPTABLE,CALLCENTER,RCM,GRO'])->prefix('primes-performance')->name('employee-daily-bonuses.payouts.')->group(function () {
+        Route::get('/retraits', [\App\Http\Controllers\Finance\EmployeeDailyBonusPayoutController::class, 'index'])->name('index');
+        Route::post('/retraits/{bonusRequest}/decision', [\App\Http\Controllers\Finance\EmployeeDailyBonusPayoutController::class, 'handle'])->whereNumber('bonusRequest')->name('handle');
+    });
     Route::get('/primes-livreurs/retraits/{payout}/bons', [CourierBonusPayoutController::class, 'receipt'])
         ->whereNumber('payout')->middleware('role:MNG,SCR,VDS,CSA,COMPTABLE,CALLCENTER,RCM,GRO,LVS')->name('courier-bonuses.payouts.receipt');
 
@@ -167,6 +171,9 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware(['role:MNG,SCR,VDS,CSA,LVS,CALLCENTER,COMPTABLE,RCM,GRO,INFO,INFOGRAPHISTE,VIDEASTE'])->group(function () {
         Route::get('/mon-espace', [\App\Http\Controllers\EmployeePayrollController::class, 'selfService'])->name('employees.self-service');
+        Route::get('/mon-espace/performance-du-jour', [\App\Http\Controllers\EmployeePayrollController::class, 'dailyShopPerformance'])->middleware('role:MNG,SCR,CALLCENTER')->name('employees.self-service.performance');
+        Route::post('/mon-espace/performance-du-jour/prime', [\App\Http\Controllers\Finance\EmployeeDailyBonusPayoutController::class, 'store'])->middleware('role:MNG,SCR,CALLCENTER')->name('employees.self-service.daily-bonus.store');
+        Route::post('/mon-espace/performance-du-jour/prime/{bonusRequest}/annuler', [\App\Http\Controllers\Finance\EmployeeDailyBonusPayoutController::class, 'cancel'])->whereNumber('bonusRequest')->middleware('role:MNG,SCR,CALLCENTER')->name('employees.self-service.daily-bonus.cancel');
         Route::post('/mon-espace/primes/{week}/retrait', [CourierBonusPayoutController::class, 'request'])->whereNumber('week')->middleware('role:LVS')->name('employees.self-service.bonus-payouts.store');
         Route::get('/mon-espace/materiel', [\App\Http\Controllers\EmployeePayrollController::class, 'selfServicePurchases'])->name('employees.self-service.purchases.index');
         Route::post('/mon-espace/avances', [\App\Http\Controllers\EmployeePayrollController::class, 'requestOwnAdvance'])->name('employees.self-service.advances.store');
@@ -181,6 +188,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/rapports', [FinanceReportController::class, 'index'])->middleware('role:ADMINUSER,COMPTABLE,CSA')->name('reports.index');
         Route::get('/rapports/export', [FinanceReportController::class, 'export'])->middleware('role:ADMINUSER,COMPTABLE,CSA')->name('reports.export');
         Route::get('/primes-responsables', [\App\Http\Controllers\Finance\EmployeeSalesBonusOverviewController::class, 'index'])->middleware('role:ADMINUSER')->name('responsible-bonuses.index');
+        Route::get('/performance-boutiques', [\App\Http\Controllers\Finance\ShopDailyPerformanceController::class, 'index'])->middleware('role:ADMINUSER')->name('shop-daily-performance.index');
         Route::get('/rentabilite', [\App\Http\Controllers\Finance\FinanceProfitabilityController::class, 'index'])->middleware('role:ADMINUSER,COMPTABLE')->name('profitability.index');
         Route::get('/rentabilite/export', [\App\Http\Controllers\Finance\FinanceProfitabilityController::class, 'export'])->middleware('role:ADMINUSER,COMPTABLE')->name('profitability.export');
         Route::post('/rentabilite/ajustements', [\App\Http\Controllers\Finance\FinanceProfitabilityController::class, 'storeAdjustment'])->middleware('role:ADMINUSER')->name('profitability.adjustments.store');

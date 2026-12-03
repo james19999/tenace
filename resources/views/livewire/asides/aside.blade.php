@@ -98,6 +98,7 @@
 
             @if($financeBadges['general_cashier'] ?? false)
                 <li><a href="{{ route('courier-bonuses.payouts') }}" class="{{ $active('courier-bonuses.payouts') }}"><span class="icon material-icons">payments</span><span class="text">Primes livreurs · caisse générale @if(($financeBadges['courier_bonus_payouts'] ?? 0) > 0)<span class="badge badge-pill badge-danger">{{ $financeBadges['courier_bonus_payouts'] > 99 ? '99+' : $financeBadges['courier_bonus_payouts'] }}</span>@endif</span></a></li>
+                <li><a href="{{ route('employee-daily-bonuses.payouts.index') }}" class="{{ $active('employee-daily-bonuses.payouts.*') }}"><span class="icon material-icons">paid</span><span class="text">Primes journalières @if(($financeBadges['employee_daily_bonus_payouts'] ?? 0) > 0)<span class="badge badge-pill badge-danger">{{ $financeBadges['employee_daily_bonus_payouts'] > 99 ? '99+' : $financeBadges['employee_daily_bonus_payouts'] }}</span>@endif</span></a></li>
             @endif
 
             @if($showTontines && !$hasTontineAccountingMenu)
@@ -155,6 +156,7 @@
                         @if(Auth::user()->isAdmin() || ($financeBadges['general_cashier'] ?? false))<li><a href="{{ route('finance.suppliers.index') }}" class="{{ $active('finance.suppliers.*') }}"><span class="icon material-icons">receipt_long</span><span class="text">Factures fournisseurs @if(($financeBadges['suppliers'] ?? 0) > 0)<span class="badge badge-pill badge-danger">{{ $financeBadges['suppliers'] }}</span>@endif</span></a></li>@endif
                         <li><a href="{{ route('finance.management.index') }}" class="{{ $active('finance.management.*') }}"><span class="icon material-icons">manage_accounts</span><span class="text">Suivi financier avancé</span></a></li>
                         <li><a href="{{ route('finance.responsible-bonuses.index') }}" class="{{ $active('finance.responsible-bonuses.*') }}"><span class="icon material-icons">workspace_premium</span><span class="text">Primes des responsables</span></a></li>
+                        <li><a href="{{ route('finance.shop-daily-performance.index') }}" class="{{ $active('finance.shop-daily-performance.*') }}"><span class="icon material-icons">monitoring</span><span class="text">Performance des boutiques</span></a></li>
                         @if(Auth::user()->isAdmin())<li><a href="{{ route('finance.loans.index') }}" class="{{ $active('finance.loans.*') }}"><span class="icon material-icons">account_balance</span><span class="text">Emprunts bancaires</span></a></li>@endif
                         <li><a href="{{ route('finance.compartments.index') }}" class="{{ $active('finance.compartments.*') }}"><span class="icon material-icons">pie_chart</span><span class="text">Répartition des fonds</span></a></li>
                         <li><a href="{{ route('finance.director-wallet.index') }}" class="{{ $active('finance.director-wallet.*') }}"><span class="icon material-icons">account_balance_wallet</span><span class="text">Portefeuille du DG</span></a></li>

@@ -106,6 +106,9 @@ class FinanceSidebarBadgeService
             'courier_bonus_payouts' => $isCashier
                 ? DB::table('courier_bonus_payout_requests')->whereIn('status', ['requested', 'approved'])->count()
                 : 0,
+            'employee_daily_bonus_payouts' => $isCashier
+                ? DB::table('employee_daily_bonus_requests')->where('payout_method', 'cash')->where('status', 'requested')->count()
+                : 0,
             'expenses' => $expenses->count() + ($isCashier ? FinanceEquipmentPurchaseRequest::query()->where(function ($purchaseQueue): void {
                 $purchaseQueue->where('status', 'authorized_to_pay')
                     ->orWhere(fn ($receiptQueue) => $receiptQueue->where('status', 'submitted_for_review')

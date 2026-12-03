@@ -23,6 +23,8 @@
             </div>
         @endif
 
+        @include('employees.partials.shop-daily-performance-compact')
+
     <div class="row dashboard-content">
         @if (Auth::user()->user_type == 'ADMINUSER')
             <div class="col-12 col-sm-6 col-md-6 col-lg-3 dashboard-kpi-revenue">

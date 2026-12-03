@@ -39,6 +39,16 @@ class DashboarController extends Controller
     }
     public function dashboard () {
 
+        $shopDailyPerformance = null;
+        $shopDailyBonusMonthTotal = 0;
+        $shopDailyBonusRequest = null;
+        if (in_array(Auth::user()->user_type, [User::ROLE_MANAGER, User::ROLE_SECRETARY, User::ROLE_CALL_CENTER], true)) {
+            $dailyBonusService = app(\App\Services\DailyShopPerformanceBonusService::class);
+            $shopDailyPerformance = $dailyBonusService->employeeSnapshot(Auth::user(), now());
+            $shopDailyBonusMonthTotal = (int) $dailyBonusService->employeeMonthHistory(Auth::user(), now())->sum('bonus_amount');
+            $shopDailyBonusRequest = DB::table('employee_daily_bonus_requests')->where('employee_id', Auth::id())->whereDate('bonus_date', Carbon::today())->first();
+        }
+
         $todayStart = Carbon::today();
         $tomorrow = $todayStart->copy()->addDay();
         $startOfWeek = Carbon::now()->startOfWeek();
@@ -284,7 +294,8 @@ class DashboarController extends Controller
             'Orderdelivered', 'Ordercanceled', 'Orderall', 'OrderdeAmount',
             'expensesLast12Months',
             'expensesPaidThisYear', 'expensesAwaitingDecision', 'supplierInvoicesDue',
-            'totalWholesaleCommandes', 'totalWholesaleOrdersThisWeek', 'wholesaleDeliveredTodayAmount', 'orderStatusCounts'
+            'totalWholesaleCommandes', 'totalWholesaleOrdersThisWeek', 'wholesaleDeliveredTodayAmount', 'orderStatusCounts',
+            'shopDailyPerformance', 'shopDailyBonusMonthTotal', 'shopDailyBonusRequest'
         ));
      }
 

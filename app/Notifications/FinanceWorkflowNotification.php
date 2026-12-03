@@ -14,6 +14,7 @@ class FinanceWorkflowNotification extends Notification
         private readonly string $message,
         private readonly string $url,
         private readonly string $icon = 'account_balance_wallet',
+        private readonly array $extra = [],
     ) {
     }
 
@@ -24,12 +25,12 @@ class FinanceWorkflowNotification extends Notification
 
     public function toArray(object $notifiable): array
     {
-        return [
+        return array_merge([
             'module' => 'finance',
             'title' => $this->title,
             'message' => $this->message,
             'url' => $this->url,
             'icon' => $this->icon,
-        ];
+        ], $this->extra);
     }
 }
