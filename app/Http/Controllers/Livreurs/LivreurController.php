@@ -838,15 +838,17 @@ class LivreurController extends Controller
           $order = Order::query()->whereKey($lockedRequest->order_id)->lockForUpdate()->firstOrFail();
           $isWaitingRequest = ($lockedRequest->request_type ?: 'cancellation') === 'waiting';
           $stillAssignedToRequester = (string) $order->user_id === (string) $lockedRequest->courier_id;
-          // A cancellation request can remain pending after a manager unlocks
-          // the order. It is still safe to approve while it is unassigned; a
-          // different courier assignment or a delivered/canceled order is not.
-          $wasReleased = $data['decision'] === 'approved'
-              && ! $isWaitingRequest
-              && $order->user_id === null
-              && ! $order->take
-              && ! $order->status_order;
-          if ($order->status !== 'ordered' || (! $stillAssignedToRequester && ! $wasReleased)) {
+          $alreadyCanceled = $order->status === 'canceled' || $order->partner_order_status === 'canceled';
+          $isActiveOrder = in_array($order->status, ['ordered', 'waiting'], true);
+          // Pending cancellation requests can outlive an unlock or a separate
+          // cancellation action. The request remains authoritative if the
+          // order is still active and unassigned; never cancel a reassignment.
+          $wasReleased = $data['decision'] === 'approved' && ! $isWaitingRequest && $order->user_id === null;
+          $alreadyCanceledCanBeApproved = $data['decision'] === 'approved' && ! $isWaitingRequest && $alreadyCanceled;
+          if (! $isWaitingRequest && $alreadyCanceledCanBeApproved) {
+              // Resolve the pending request below without repeating refunds or
+              // other cancellation side effects.
+          } elseif (! $isActiveOrder || (! $stillAssignedToRequester && ! $wasReleased)) {
               return null;
           }
 
@@ -857,28 +859,30 @@ class LivreurController extends Controller
               $order->take = true;
               $order->save();
           } elseif ($data['decision'] === 'approved') {
-              app(\App\Services\FinanceOrderCashIntegrationService::class)
-                  ->refundCashForCanceledOrder($order, $request->user());
-              $order->status = 'canceled';
-              $order->delivery_waiting = false;
-              $order->motif = $lockedRequest->reason;
-              $order->status_order = false;
-              $order->take = false;
-              $order->user_id = null;
-              if ($order->partner_id && $order->public_tracking_token) {
-                  $order->partner_order_status = 'canceled';
-                  $order->courierHandoffs()->whereIn('status', ['assigned', 'handed_over', 'received'])->update([
-                      'status' => 'canceled',
-                      'notes' => $lockedRequest->reason,
-                      'updated_at' => now(),
-                  ]);
+              if (! $alreadyCanceled) {
+                  app(\App\Services\FinanceOrderCashIntegrationService::class)
+                      ->refundCashForCanceledOrder($order, $request->user());
+                  $order->status = 'canceled';
+                  $order->delivery_waiting = false;
+                  $order->motif = $lockedRequest->reason;
+                  $order->status_order = false;
+                  $order->take = false;
+                  $order->user_id = null;
+                  if ($order->partner_id && $order->public_tracking_token) {
+                      $order->partner_order_status = 'canceled';
+                      $order->courierHandoffs()->whereIn('status', ['assigned', 'handed_over', 'received'])->update([
+                          'status' => 'canceled',
+                          'notes' => $lockedRequest->reason,
+                          'updated_at' => now(),
+                      ]);
+                  }
+                  $this->RemoveCommission($order);
+                  $this->RemoveEpargne($order);
+                  $this->RemoveFond($order);
+                  $this->RemovePub($order);
+                  $this->RemoveImprevue($order);
+                  $order->save();
               }
-              $this->RemoveCommission($order);
-              $this->RemoveEpargne($order);
-              $this->RemoveFond($order);
-              $this->RemovePub($order);
-              $this->RemoveImprevue($order);
-              $order->save();
           } else {
               $order->delivery_waiting = $lockedRequest->was_delivery_waiting;
               $order->status_order = true;
