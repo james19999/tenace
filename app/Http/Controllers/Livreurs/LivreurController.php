@@ -830,14 +830,26 @@ class LivreurController extends Controller
           'review_note' => ['nullable', 'string', 'max:500'],
       ]);
 
-      $cancellationRequest = DB::transaction(function () use ($request, $data, $cancellationRequestId): CourierOrderCancellationRequest {
+      $cancellationRequest = DB::transaction(function () use ($request, $data, $cancellationRequestId) {
           $lockedRequest = CourierOrderCancellationRequest::query()->whereKey($cancellationRequestId)->lockForUpdate()->firstOrFail();
-          abort_unless($lockedRequest->status === 'pending', 409, 'Cette demande a déjà été traitée.');
+          if ($lockedRequest->status !== 'pending') {
+              return null;
+          }
           $order = Order::query()->whereKey($lockedRequest->order_id)->lockForUpdate()->firstOrFail();
-          abort_unless($order->status === 'ordered' && (string) $order->user_id === (string) $lockedRequest->courier_id,
-              409, 'La commande a changé depuis cette demande. Vérifie son statut avant de décider.');
-
           $isWaitingRequest = ($lockedRequest->request_type ?: 'cancellation') === 'waiting';
+          $stillAssignedToRequester = (string) $order->user_id === (string) $lockedRequest->courier_id;
+          // A cancellation request can remain pending after a manager unlocks
+          // the order. It is still safe to approve while it is unassigned; a
+          // different courier assignment or a delivered/canceled order is not.
+          $wasReleased = $data['decision'] === 'approved'
+              && ! $isWaitingRequest
+              && $order->user_id === null
+              && ! $order->take
+              && ! $order->status_order;
+          if ($order->status !== 'ordered' || (! $stillAssignedToRequester && ! $wasReleased)) {
+              return null;
+          }
+
           if ($data['decision'] === 'approved' && $isWaitingRequest) {
               $order->delivery_waiting = true;
               $order->motif = $lockedRequest->reason;
@@ -883,6 +895,11 @@ class LivreurController extends Controller
 
           return $lockedRequest->fresh(['order', 'courier']);
       });
+
+      if (! $cancellationRequest) {
+          return redirect()->route('order-cancel-list')->with('error',
+              'La demande n’a pas été appliquée : la commande a déjà été traitée ou réattribuée. Actualise la liste avant de réessayer.');
+      }
 
       try {
           $cancellationRequest->courier?->notify(new CourierCancellationDecisionNotification($cancellationRequest));

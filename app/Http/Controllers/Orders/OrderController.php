@@ -399,6 +399,22 @@ class OrderController extends Controller
         return redirect()->back()->with('success', 'Commande supprimer');
     }
 
+    public function deleteCancelled($id)
+    {
+        $orderCode = DB::transaction(function () use ($id): string {
+            $order = Order::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+            abort_unless($order->status === 'canceled' || $order->partner_order_status === 'canceled', 409,
+                'Seule une commande déjà annulée peut être supprimée depuis cette liste.');
+
+            $code = $order->code ?: 'Commande #'.$order->id;
+            $order->delete();
+
+            return $code;
+        });
+
+        return redirect()->route('order-cancel-list')->with('success', $orderCode.' a été supprimée.');
+    }
+
     public function edit_hours_order(Request $request, $id)
     {
         $isPartner = $request->user()?->user_type === User::ROLE_PARTNER;
