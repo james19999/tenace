@@ -67,9 +67,16 @@
         .main-wrapper .sidebar .navigation > ul li a.active .icon,
         .main-wrapper .sidebar .navigation > ul li a.active .caret,
         .main-wrapper .sidebar .navigation > ul li a.active .text { color: var(--app-primary-contrast) !important; }
-        .main-wrapper .sidebar .navigation > ul li ul li a.sidebar-performance-menu-item { display:flex; width:100%; min-width:0; padding-right:10px; }
-        .main-wrapper .sidebar .navigation > ul li ul li a.sidebar-performance-menu-item .icon { flex:0 0 18px; margin-left:11px !important; }
-        .main-wrapper .sidebar .navigation > ul li ul li a.sidebar-performance-menu-item .text { flex:1 1 auto; min-width:0; overflow:hidden; margin-left:8px !important; text-overflow:ellipsis; white-space:nowrap; }
+        .main-wrapper .sidebar .navigation > ul > li > ul > li > a.finance-performance-submenu {
+            display:flex !important;
+            width:calc(100% - 18px) !important;
+            margin-left:18px !important;
+            padding-left:0 !important;
+        }
+        .main-wrapper .sidebar .navigation > ul > li > ul > li > a.finance-performance-submenu .icon,
+        .main-wrapper .sidebar .navigation > ul > li > ul > li > a.finance-performance-submenu .text {
+            margin-left:11px !important;
+        }
         .main-wrapper .sidebar .navigation > ul li ul li a[href*="stock-control"].active,
         .main-wrapper .sidebar .navigation > ul li > a[href="#adminStockControlMenu"].active,
         .main-wrapper .sidebar .navigation > ul li > a[href="#mngStockControlMenu"].active {
