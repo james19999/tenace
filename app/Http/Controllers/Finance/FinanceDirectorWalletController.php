@@ -18,13 +18,22 @@ class FinanceDirectorWalletController extends Controller
     {
         abort_unless($request->user()->isAdmin(), 403);
         $wallet = $service->openFor((int) $request->user()->id);
-        $remunerationCompartmentBalance = $service->syncRemunerationCompartment($wallet);
+        $remunerationCompartmentBalance = $service->remunerationCompartmentBalance();
         $summary = array_merge($service->summary($wallet), [
             'remuneration_compartment_balance' => $remunerationCompartmentBalance,
-            'remuneration_compartment_pending' => $remunerationCompartmentBalance - (int) $wallet->remuneration_compartment_synced_balance,
         ]);
 
         return view('finance.director-wallet.index', $summary);
+    }
+
+    public function transferRemuneration(Request $request, FinanceDirectorWalletService $service): RedirectResponse
+    {
+        abort_unless($request->user()->isAdmin(), 403);
+        $data = $request->validate(['amount' => ['required', 'integer', 'min:1', 'max:1000000000000']]);
+        $wallet = $service->openFor((int) $request->user()->id);
+        $service->transferRemunerationCompartment($wallet, (int) $data['amount'], (int) $request->user()->id);
+
+        return back()->with('success', 'Le montant choisi a été transféré du compartiment vers le portefeuille du DG.');
     }
 
     public function storeOpening(Request $request, FinanceDirectorWalletService $service): RedirectResponse

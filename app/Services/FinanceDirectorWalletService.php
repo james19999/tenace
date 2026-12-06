@@ -45,36 +45,55 @@ class FinanceDirectorWalletService
         ];
     }
 
-    public function syncRemunerationCompartment(FinanceDirectorWallet $wallet): int
+    public function remunerationCompartmentBalance(): int
     {
         $compartment = FinanceCashCompartment::query()->where('key', 'dg_remuneration')->first();
-        $actualBalance = $compartment
-            ? (int) $compartment->entries()->selectRaw(
-                "COALESCE(SUM(CASE WHEN entry_type='allocation' THEN amount ELSE -amount END),0) as balance"
-            )->value('balance')
-            : 0;
+        return $compartment ? (int) $compartment->entries()->selectRaw(
+            "COALESCE(SUM(CASE WHEN entry_type='allocation' THEN amount ELSE -amount END),0) as balance"
+        )->value('balance') : 0;
+    }
 
-        return DB::transaction(function () use ($wallet, $actualBalance): int {
+    public function transferRemunerationCompartment(FinanceDirectorWallet $wallet, int $amount, int $actorId): void
+    {
+        if ($amount < 1) {
+            throw ValidationException::withMessages(['amount' => 'Saisis un montant supérieur à zéro.']);
+        }
+
+        DB::transaction(function () use ($wallet, $amount, $actorId): void {
             $locked = FinanceDirectorWallet::query()->lockForUpdate()->findOrFail($wallet->id);
-            $previous = (int) $locked->remuneration_compartment_synced_balance;
-            $delta = $actualBalance - $previous;
-            if ($delta === 0) {
-                return $actualBalance;
+            $compartment = FinanceCashCompartment::query()->where('key', 'dg_remuneration')->lockForUpdate()->firstOrFail();
+            $balance = (int) $compartment->entries()->selectRaw(
+                "COALESCE(SUM(CASE WHEN entry_type='allocation' THEN amount ELSE -amount END),0) as balance"
+            )->value('balance');
+
+            if ($amount > $balance) {
+                throw ValidationException::withMessages(['amount' => 'Le montant dépasse le solde disponible dans le compartiment ('.number_format($balance, 0, ',', ' ').' F CFA).']);
             }
+
             $categories = $locked->categories()->lockForUpdate()->get();
             if ($categories->isEmpty() || (int) $categories->sum('percentage') !== 100) {
-                return $actualBalance;
+                throw ValidationException::withMessages(['percentages' => 'Configure les parts des catégories à 100 % avant de transférer ce montant.']);
             }
 
-            if ($delta > 0) {
-                $this->allocate($locked, $categories, $delta, 'salary', 'dg-compartment-sync:'.\Illuminate\Support\Str::uuid(),
-                    'Solde synchronisé depuis Répartition des fonds · Rémunération du DG', now(), $wallet->user_id);
-            } else {
-                $this->deductCompartmentDecrease($locked, $categories, abs($delta), $wallet->user_id);
+            // Older page visits may already have credited this amount automatically.
+            // Consume that legacy credit first so manual transfers never duplicate it.
+            $legacyCredited = min($amount, max(0, (int) $locked->remuneration_compartment_synced_balance));
+            $newCredit = $amount - $legacyCredited;
+            if ($newCredit > 0) {
+                $this->allocate($locked, $categories, $newCredit, 'salary', 'dg-compartment-transfer:'.\Illuminate\Support\Str::uuid(),
+                    'Transfert manuel depuis le compartiment Rémunération du DG', now(), $actorId);
             }
-            $locked->update(['remuneration_compartment_synced_balance' => max(0, $actualBalance)]);
 
-            return $actualBalance;
+            $now = now();
+            $compartment->entries()->create([
+                'entry_type' => 'wallet_transfer',
+                'amount' => $amount,
+                'source_key' => 'dg-wallet-transfer:'.\Illuminate\Support\Str::uuid(),
+                'description' => 'Transfert volontaire vers le portefeuille du DG',
+                'occurred_at' => $now,
+                'created_by' => $actorId,
+            ]);
+            $locked->update(['remuneration_compartment_synced_balance' => max(0, (int) $locked->remuneration_compartment_synced_balance - $legacyCredited)]);
         });
     }
 
@@ -142,49 +161,4 @@ class FinanceDirectorWalletService
         }
     }
 
-    private function deductCompartmentDecrease(FinanceDirectorWallet $wallet, $categories, int $amount, int $actorId): void
-    {
-        $balances = [];
-        $total = 0;
-        foreach ($categories as $category) {
-            $balance = (int) $wallet->entries()->where('category_id', $category->id)->selectRaw(
-                "COALESCE(SUM(CASE WHEN entry_type IN ('opening','salary') THEN amount ELSE -amount END),0) as balance"
-            )->value('balance');
-            $balances[] = [$category, max(0, $balance)];
-            $total += max(0, $balance);
-        }
-        $deduction = $amount;
-        $weightTotal = $total > 0 ? $total : (int) $categories->sum('percentage');
-        if ($weightTotal <= 0) {
-            return;
-        }
-        $remaining = $deduction;
-        $parts = [];
-        $remainders = [];
-        foreach ($balances as [$category, $balance]) {
-            $weight = $total > 0 ? $balance : (int) $category->percentage;
-            $weighted = $deduction * $weight;
-            $part = intdiv($weighted, $weightTotal);
-            $parts[] = [$category, $part];
-            if ($weight > 0) {
-                $remainders[] = ['index' => count($parts) - 1, 'fraction' => $weighted % $weightTotal, 'id' => $category->id];
-            }
-            $remaining -= $part;
-        }
-        usort($remainders, fn ($a, $b) => [$b['fraction'], $a['id']] <=> [$a['fraction'], $b['id']]);
-        for ($index = 0; $index < $remaining; $index++) {
-            $parts[$remainders[$index]['index']][1]++;
-        }
-
-        foreach ($parts as [$category, $part]) {
-            if ($part <= 0) {
-                continue;
-            }
-            $wallet->entries()->create([
-                'category_id' => $category->id, 'entry_type' => 'external_decrease', 'amount' => $part,
-                'source_key' => 'dg-compartment-decrease:'.\Illuminate\Support\Str::uuid().':'.$category->id,
-                'description' => 'Baisse synchronisée du solde Rémunération du DG', 'occurred_at' => now(), 'created_by' => $actorId,
-            ]);
-        }
-    }
 }

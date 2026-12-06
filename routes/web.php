@@ -199,6 +199,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/repartition', [\App\Http\Controllers\Finance\FinanceCashCompartmentsController::class, 'update'])->middleware('role:ADMINUSER')->name('compartments.update');
         Route::get('/portefeuille-dg', [\App\Http\Controllers\Finance\FinanceDirectorWalletController::class, 'index'])->middleware('role:ADMINUSER')->name('director-wallet.index');
         Route::post('/portefeuille-dg/solde-initial', [\App\Http\Controllers\Finance\FinanceDirectorWalletController::class, 'storeOpening'])->middleware('role:ADMINUSER')->name('director-wallet.opening');
+        Route::post('/portefeuille-dg/transfert-remuneration', [\App\Http\Controllers\Finance\FinanceDirectorWalletController::class, 'transferRemuneration'])->middleware('role:ADMINUSER')->name('director-wallet.remuneration.transfer');
         Route::post('/portefeuille-dg/categories', [\App\Http\Controllers\Finance\FinanceDirectorWalletController::class, 'storeCategory'])->middleware('role:ADMINUSER')->name('director-wallet.categories.store');
         Route::put('/portefeuille-dg/categories/repartition', [\App\Http\Controllers\Finance\FinanceDirectorWalletController::class, 'updatePercentages'])->middleware('role:ADMINUSER')->name('director-wallet.categories.update');
         Route::delete('/portefeuille-dg/categories/{category}', [\App\Http\Controllers\Finance\FinanceDirectorWalletController::class, 'destroyCategory'])->middleware('role:ADMINUSER')->name('director-wallet.categories.destroy');

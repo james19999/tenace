@@ -717,6 +717,19 @@ class DashboarController extends Controller
             ...($request->user_type === User::ROLE_IT ? ['primary_stock_location_id' => null] : []),
         ]);
 
+        if ($request->user_type === User::ROLE_SECRETARY) {
+            $hasMainShop = $user->primary_stock_location_id && \App\Models\StockLocation::query()
+                ->whereKey($user->primary_stock_location_id)->where('type', 'shop')->where('is_active', true)
+                ->whereRaw('LOWER(name) NOT LIKE ?', ['%grossiste%'])->whereRaw('LOWER(code) NOT LIKE ?', ['%grossiste%'])->exists();
+            if (! $hasMainShop) {
+                $defaultShopId = app(\App\Services\StockModuleSettingsService::class)->rules()['default_sales_location_id'] ?? null;
+                if ($defaultShopId && \App\Models\StockLocation::query()->whereKey($defaultShopId)->where('type', 'shop')->where('is_active', true)
+                    ->whereRaw('LOWER(name) NOT LIKE ?', ['%grossiste%'])->whereRaw('LOWER(code) NOT LIKE ?', ['%grossiste%'])->exists()) {
+                    $user->update(['primary_stock_location_id' => $defaultShopId]);
+                }
+            }
+        }
+
         return back()->with('role_success', "Le rôle de {$user->name} a été mis à jour avec succès.");
     }
 

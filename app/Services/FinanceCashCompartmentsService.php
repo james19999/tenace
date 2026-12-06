@@ -83,7 +83,7 @@ class FinanceCashCompartmentsService
     {
         $compartments = FinanceCashCompartment::query()->withSum([
             'entries as allocated_total' => fn ($query) => $query->where('entry_type', 'allocation'),
-            'entries as spent_total' => fn ($query) => $query->where('entry_type', 'expense'),
+            'entries as spent_total' => fn ($query) => $query->whereIn('entry_type', ['expense', 'wallet_transfer']),
         ], 'amount')->orderBy('id')->get();
 
         $compartments->each(function ($compartment): void {
@@ -98,18 +98,23 @@ class FinanceCashCompartmentsService
             ->select('compartment_id')->selectRaw('SUM(amount - paid_amount) as pending_amount')
             ->groupBy('compartment_id')->pluck('pending_amount', 'compartment_id');
         $compartments->each(fn ($compartment) => $compartment->pending_amount = (int) $pendingByCompartment->get($compartment->id, 0));
+        $walletTransferred = (int) FinanceCashCompartmentEntry::query()->where('entry_type', 'wallet_transfer')->sum('amount');
+        $allocatedBalance = (int) $compartments->sum('balance') + $walletTransferred;
 
         return [
             'compartments' => $compartments,
             'cash_balance' => $ledger->balance('general_cash'),
-            'allocated_balance' => (int) $compartments->sum('balance'),
-            'unallocated_balance' => max(0, $ledger->balance('general_cash') - (int) $compartments->sum('balance')),
+            'allocated_balance' => $allocatedBalance,
+            'wallet_transferred_balance' => $walletTransferred,
+            'unallocated_balance' => max(0, $ledger->balance('general_cash') - $allocatedBalance),
             'percentages_configured' => (int) $compartments->sum('percentage') === 100,
         ];
     }
 
     public function unallocatedBalance(FinanceCashLedgerService $ledger): int
     {
+        // A DG wallet transfer is an internal earmark, not a cash outflow.
+        // Keep it committed so the next repartition cannot allocate it again.
         $spent = (int) FinanceCashCompartmentEntry::query()->where('entry_type', 'expense')->sum('amount');
         $allocated = (int) FinanceCashCompartmentEntry::query()->where('entry_type', 'allocation')->sum('amount');
         return max(0, $ledger->balance('general_cash') - ($allocated - $spent));

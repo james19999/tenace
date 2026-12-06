@@ -18,11 +18,20 @@ class ShopSalesLocationResolver
 
         if (! $useWholesale && $user) {
             if ($user->isManager()) {
-                $managedShops = $user->responsibleStockLocations()
-                    ->where('type', 'shop')->where('is_active', true)->get();
-                $managedShop = $managedShops->firstWhere('id', (int) $user->primary_stock_location_id)
-                    ?? $managedShops->first();
-                $locationId = $managedShop?->id;
+                $primaryShop = StockLocation::query()->whereKey($user->primary_stock_location_id)
+                    ->where('type', 'shop')->where('is_active', true)
+                    ->whereRaw('LOWER(name) NOT LIKE ?', ['%grossiste%'])
+                    ->whereRaw('LOWER(code) NOT LIKE ?', ['%grossiste%'])
+                    ->first();
+                $managedShop = $user->responsibleStockLocations()
+                    ->where('type', 'shop')->where('is_active', true)
+                    ->whereRaw('LOWER(name) NOT LIKE ?', ['%grossiste%'])
+                    ->whereRaw('LOWER(code) NOT LIKE ?', ['%grossiste%'])
+                    ->orderBy('id')->first();
+                $locationId = $primaryShop?->id ?? $managedShop?->id;
+                if (! $locationId) {
+                    return null;
+                }
             }
 
             if (! $locationId && $user->primary_stock_location_id) {
@@ -30,13 +39,17 @@ class ShopSalesLocationResolver
             }
         }
 
-        if (! $locationId && ! $useWholesale) {
+        if (! $locationId && ! $useWholesale && ! $user?->isManager()) {
             $locationId = $rules['default_sales_location_id'] ?? null;
         }
 
-        return $locationId
-            ? StockLocation::query()->whereKey($locationId)->where('type', 'shop')->where('is_active', true)->first()
-            : null;
+        $query = StockLocation::query()->whereKey($locationId)->where('type', 'shop')->where('is_active', true);
+        if (! $useWholesale) {
+            $query->whereRaw('LOWER(name) NOT LIKE ?', ['%grossiste%'])
+                ->whereRaw('LOWER(code) NOT LIKE ?', ['%grossiste%']);
+        }
+
+        return $locationId ? $query->first() : null;
     }
 
     public function forOrder(Order $order, ?bool $wholesale = null): ?StockLocation

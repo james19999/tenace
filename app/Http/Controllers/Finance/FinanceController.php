@@ -164,7 +164,7 @@ class FinanceController extends Controller
                 ->when(! $user->isAdmin(), fn ($query) => $query->whereRaw('1 = 0'))
                 ->latest('closing_date')->limit(10)->get(),
             'shopOpeningsNeeded' => StockLocation::query()->where('type', 'shop')->where('is_active', true)
-                ->when(! $user->isAdmin(), fn ($query) => $query->where('responsible_user_id', $user->id))
+                ->when(! $user->isAdmin(), fn ($query) => $query->whereIn('id', $locationIds))
                 ->whereNotIn('id', \Illuminate\Support\Facades\DB::table('finance_shop_openings')->select('stock_location_id'))
                 ->orderBy('name')->get(['id', 'name']),
         ]);
@@ -243,7 +243,7 @@ class FinanceController extends Controller
         $isWholesaleManager = $user->hasWholesaleAccess();
         $allowedLocationIds = $isWholesaleManager
             ? collect(array_filter([$this->wholesaleLocationId($user)]))
-            : StockLocation::query()->where('type', 'shop')->where('responsible_user_id', $user->id)->pluck('id');
+            : $this->shopLocationIdsFor($user);
         $locations = StockLocation::query()->where('type', 'shop')->where('is_active', true)
             ->whereIn('id', $allowedLocationIds)
             ->orderBy('name')->get(['id', 'name', 'responsible_user_id']);
@@ -267,7 +267,7 @@ class FinanceController extends Controller
         if ($user->hasWholesaleAccess()) {
             $locationQuery->whereKey($this->wholesaleLocationId($user) ?? 0);
         } elseif (! $user->isAdmin()) {
-            $locationQuery->where('responsible_user_id', $user->id);
+            $locationQuery->whereIn('id', $this->shopLocationIdsFor($user));
         }
         $location = $locationQuery->firstOrFail();
 
@@ -831,6 +831,12 @@ class FinanceController extends Controller
      */
     private function shopLocationIdsFor(User $user)
     {
+        if ($user->isManager()) {
+            $location = app(\App\Services\ShopSalesLocationResolver::class)->forUser($user, false);
+
+            return collect($location ? [(int) $location->id] : []);
+        }
+
         $query = StockLocation::query()->where('type', 'shop');
         $wholesaleLocationId = $this->wholesaleLocationId($user);
         if ($user->hasWholesaleAccess()) {

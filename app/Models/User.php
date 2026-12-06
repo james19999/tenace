@@ -177,7 +177,9 @@ class User extends Authenticatable
 
     public function hasWholesaleAccess(): bool
     {
-        return $this->isWholesaleSalesRole() || $this->isWholesaleShopResponsible();
+        // A manager remains attached to their main boutique even if an old
+        // stock assignment also lists them as responsible for the wholesale shop.
+        return $this->isWholesaleSalesRole() || (! $this->isManager() && $this->isWholesaleShopResponsible());
     }
 
     public function hasRole(string|array $roles): bool
