@@ -194,6 +194,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/rapports/export', [FinanceReportController::class, 'export'])->middleware('role:ADMINUSER,COMPTABLE,CSA')->name('reports.export');
         Route::get('/primes-responsables', [\App\Http\Controllers\Finance\EmployeeSalesBonusOverviewController::class, 'index'])->middleware('role:ADMINUSER')->name('responsible-bonuses.index');
         Route::get('/performance-boutiques', [\App\Http\Controllers\Finance\ShopDailyPerformanceController::class, 'index'])->middleware('role:ADMINUSER')->name('shop-daily-performance.index');
+        Route::get('/resume-du-jour', [\App\Http\Controllers\Finance\DirectorDailySummaryController::class, 'index'])->middleware('role:ADMINUSER')->name('daily-summary.index');
         Route::get('/rentabilite', [\App\Http\Controllers\Finance\FinanceProfitabilityController::class, 'index'])->middleware('role:ADMINUSER,COMPTABLE')->name('profitability.index');
         Route::get('/rentabilite/export', [\App\Http\Controllers\Finance\FinanceProfitabilityController::class, 'export'])->middleware('role:ADMINUSER,COMPTABLE')->name('profitability.export');
         Route::post('/rentabilite/ajustements', [\App\Http\Controllers\Finance\FinanceProfitabilityController::class, 'storeAdjustment'])->middleware('role:ADMINUSER')->name('profitability.adjustments.store');

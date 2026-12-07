@@ -138,7 +138,7 @@ class DailyShopPerformanceBonusService
         }
     }
 
-    private function deliveredSalesForPeriod(StockLocation $shop, string $from, string $to): int
+    public function deliveredSalesForPeriod(StockLocation $shop, string $from, string $to): int
     {
         $locationIds = StockLocation::query()
             ->where('is_active', true)
