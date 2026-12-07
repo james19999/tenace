@@ -178,10 +178,12 @@ class LivreurController extends Controller
             'identity_card_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
           ]);
         $users=User::findOrfail($id);
-
-
+        // Un livreur est désactivé chaque nuit : s'il change de métier, son compte
+        // doit redevenir actif sinon il est exclu des calculs (objectif, bonus…).
+        $leavesCourierRole = $users->user_type === User::ROLE_LIVREUR && $data['user_type'] !== User::ROLE_LIVREUR;
 
         $users->update([
+           ...($leavesCourierRole ? ['active' => true] : []),
            'name' => $data['name'],
            'email' => $data['email'],
            'adresse' => $data['adresse'],

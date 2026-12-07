@@ -712,8 +712,13 @@ class DashboarController extends Controller
             return back()->with('role_error', 'Vous ne pouvez pas modifier votre propre rôle.');
         }
 
+        // Un livreur est désactivé chaque nuit : s'il change de métier, son compte
+        // doit redevenir actif sinon il est exclu des calculs (objectif, bonus…).
+        $leavesCourierRole = $user->user_type === User::ROLE_LIVREUR && $request->user_type !== User::ROLE_LIVREUR;
+
         $user->update([
             'user_type' => $request->user_type,
+            ...($leavesCourierRole ? ['active' => true] : []),
             ...($request->user_type === User::ROLE_IT ? ['primary_stock_location_id' => null] : []),
         ]);
 
