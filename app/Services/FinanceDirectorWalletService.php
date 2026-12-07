@@ -75,14 +75,10 @@ class FinanceDirectorWalletService
                 throw ValidationException::withMessages(['percentages' => 'Configure les parts des catégories à 100 % avant de transférer ce montant.']);
             }
 
-            // Older page visits may already have credited this amount automatically.
-            // Consume that legacy credit first so manual transfers never duplicate it.
-            $legacyCredited = min($amount, max(0, (int) $locked->remuneration_compartment_synced_balance));
-            $newCredit = $amount - $legacyCredited;
-            if ($newCredit > 0) {
-                $this->allocate($locked, $categories, $newCredit, 'salary', 'dg-compartment-transfer:'.\Illuminate\Support\Str::uuid(),
-                    'Transfert manuel depuis le compartiment Rémunération du DG', now(), $actorId);
-            }
+            // Seul le DG décide du montant : rien n'est copié automatiquement.
+            // Le portefeuille est crédité et le compartiment débité du même montant.
+            $this->allocate($locked, $categories, $amount, 'salary', 'dg-compartment-transfer:'.\Illuminate\Support\Str::uuid(),
+                'Transfert manuel depuis le compartiment Rémunération du DG', now(), $actorId);
 
             $now = now();
             $compartment->entries()->create([
@@ -93,7 +89,6 @@ class FinanceDirectorWalletService
                 'occurred_at' => $now,
                 'created_by' => $actorId,
             ]);
-            $locked->update(['remuneration_compartment_synced_balance' => max(0, (int) $locked->remuneration_compartment_synced_balance - $legacyCredited)]);
         });
     }
 

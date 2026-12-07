@@ -22,8 +22,9 @@ class FinanceSidebarBadgeService
         $isWholesaleManager = $user->hasWholesaleAccess();
         $cashierId = FinanceGeneralCashSetting::query()->whereKey(1)->value('cashier_user_id');
         $isCashier = $cashierId && (int) $cashierId === (int) $user->id;
-        $shopIds = StockLocation::query()->where('type', 'shop')
-            ->where('responsible_user_id', $user->id)->select('id');
+        $shopIds = $user->isManager() && ! $isWholesaleManager
+            ? StockLocation::query()->whereKey(app(ShopSalesLocationResolver::class)->forUser($user, false)?->id ?? 0)->select('id')
+            : StockLocation::query()->where('type', 'shop')->where('responsible_user_id', $user->id)->select('id');
         if ($isWholesaleManager) {
             $wholesaleLocationId = app(StockModuleSettingsService::class)->rules()['wholesale_sales_location_id'] ?? null;
             if ($wholesaleLocationId) {

@@ -237,7 +237,11 @@ class FinanceReportController extends Controller
                     $query->whereRaw('1 = 0');
                 }
             } else {
-                $ids = StockLocation::query()->where('responsible_user_id', $user->id)->pluck('id');
+                // Un manager ne voit que la boutique principale à laquelle il est lié,
+                // jamais la boutique grossiste même s'il en reste responsable.
+                $ids = $user->isManager()
+                    ? collect(array_filter([app(\App\Services\ShopSalesLocationResolver::class)->forUser($user, false)?->id]))
+                    : StockLocation::query()->where('responsible_user_id', $user->id)->pluck('id');
                 if (in_array($filters['type'], ['cash', 'remittances', 'expenses'], true)) {
                     $query->whereIn('stock_location_id', $ids);
                 } else {
