@@ -7,13 +7,37 @@
     @if($errors->any())<div class="alert alert-danger"><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
     <header class="ess-heading"><div><span>MON ESPACE PERSONNEL</span><h1>{{ $activePage === 'purchases' ? 'Achats de matériel' : 'Bonjour '.$employee->name }}</h1><p>{{ $activePage === 'purchases' ? 'Envoie les besoins d’achat au DG, puis joins les reçus après avoir reçu les fonds.' : 'Ton salaire, tes demandes et tes remboursements réunis au même endroit.' }}</p></div><div class="ess-heading-actions"><small><span class="material-icons" aria-hidden="true">storefront</span>{{ $employeeShopLocation?->name ?? 'Boutique non renseignée' }}</small>@if($activePage === 'payroll')<a class="ess-primary-link" href="#ess-new-advance"><span class="material-icons" aria-hidden="true">add</span>Faire une demande</a>@endif</div></header>
 
-    @if($activePage === 'payroll')
+    @if($activePage === 'payroll' && $employee->user_type !== \App\Models\User::ROLE_LIVREUR)
         <a class="ess-mystery-teaser" href="{{ route('employee-mystery-box.index') }}">
-            <span class="ess-mystery-icon material-icons" aria-hidden="true">redeem</span>
-            <span class="ess-mystery-copy"><small>31 DÉCEMBRE · ÉDITION 2026 → 2027</small><strong>Une surprise t’attend dans la boîte mystère</strong><span>La Direction a préparé une attention pour l’équipe. Clique pour découvrir le compte à rebours et le grand moment de l’ouverture.</span></span>
+            <span class="ess-mystery-stars" aria-hidden="true"></span>
+            <span class="ess-mystery-gift" aria-hidden="true">
+                <svg viewBox="0 0 64 64"><defs><linearGradient id="essGiftBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c13a33"/><stop offset="1" stop-color="#6d1113"/></linearGradient><linearGradient id="essGiftGold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b8893f"/><stop offset=".5" stop-color="#f7dc9a"/><stop offset="1" stop-color="#b8893f"/></linearGradient></defs><rect x="12" y="30" width="40" height="27" rx="2" fill="url(#essGiftBody)"/><rect x="9" y="22" width="46" height="10" rx="2" fill="url(#essGiftBody)"/><rect x="29" y="22" width="6" height="35" fill="url(#essGiftGold)"/><path d="M32 22C26 11 15 13 19 20c2 3 8 3 13 2zM32 22c6-11 17-9 13-2-2 3-8 3-13 2z" fill="url(#essGiftGold)"/><circle cx="32" cy="21.5" r="3" fill="#f7dc9a"/></svg>
+            </span>
+            <span class="ess-mystery-copy"><small>31 DÉCEMBRE · ÉDITION 2026 → 2027</small><strong>Une surprise t’attend dans la <em>boîte mystère</em></strong><span>La Direction a préparé une attention pour toute l’équipe. Découvre le compte à rebours.</span></span>
             <span class="ess-mystery-cta">Découvrir <span class="material-icons" aria-hidden="true">arrow_forward</span></span>
         </a>
-        <style>.ess-mystery-teaser{position:relative;display:flex;align-items:center;gap:16px;overflow:hidden;margin:0 0 16px;padding:17px 20px;border:1px solid #e7d6c0;border-radius:13px;background:linear-gradient(105deg,#fffaf0,#fff 66%,#f9eeee);color:var(--app-text);text-decoration:none;box-shadow:0 8px 25px #591f160b;transition:transform .2s,box-shadow .2s}.ess-mystery-teaser:after{position:absolute;content:'✦';right:22%;top:-25px;color:#d2b16c55;font-size:100px;transform:rotate(17deg)}.ess-mystery-teaser:hover{color:var(--app-text);transform:translateY(-2px);box-shadow:0 13px 30px #591f1617}.ess-mystery-icon{z-index:1;display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:12px;background:#8c1d1b;color:#f8dfaa;font-size:29px}.ess-mystery-copy{z-index:1;display:grid;gap:3px;flex:1}.ess-mystery-copy small{color:#9a7650;font-size:9px;font-weight:900;letter-spacing:.12em}.ess-mystery-copy strong{font-size:16px;font-weight:850}.ess-mystery-copy>span{color:var(--app-muted);font-size:12px;line-height:1.45}.ess-mystery-cta{z-index:1;display:flex;align-items:center;gap:5px;flex:none;padding:9px 12px;border-radius:7px;background:#8c1d1b;color:#fff;font-size:12px;font-weight:800}.ess-mystery-cta .material-icons{font-size:17px}@media(max-width:600px){.ess-mystery-teaser{align-items:flex-start;flex-wrap:wrap;padding:14px}.ess-mystery-copy{flex-basis:calc(100% - 70px)}.ess-mystery-cta{margin-left:68px}}</style>
+        <style>
+        .ess-mystery-teaser{position:relative;isolation:isolate;display:flex;align-items:center;gap:18px;overflow:hidden;margin:0 0 16px;padding:18px 22px;border:1px solid #d6ae6355;border-radius:16px;background:radial-gradient(ellipse at 12% 50%,#5a1816 0,#2a0b0c 55%,#170708 100%);color:#fff;text-decoration:none!important;box-shadow:0 14px 34px #3a0d0c40;transition:transform .25s,box-shadow .25s}
+        .ess-mystery-teaser:hover{transform:translateY(-2px);box-shadow:0 18px 40px #3a0d0c5c;color:#fff}
+        .ess-mystery-teaser:before{position:absolute;z-index:-1;content:"";inset:0;background:linear-gradient(105deg,transparent 30%,#f7dc9a1f 45%,transparent 60%);background-size:250% 100%;animation:ess-mystery-shine 5s ease-in-out infinite}
+        .ess-mystery-stars{position:absolute;z-index:-1;inset:0;background-image:radial-gradient(1px 1px at 20% 30%,#fff9 50%,transparent),radial-gradient(1px 1px at 63% 18%,#f7dc9acc 50%,transparent),radial-gradient(1.5px 1.5px at 82% 70%,#fff8 50%,transparent),radial-gradient(1px 1px at 42% 80%,#f7dc9a99 50%,transparent),radial-gradient(1px 1px at 91% 25%,#fff7 50%,transparent),radial-gradient(1.5px 1.5px at 33% 12%,#f7dc9aaa 50%,transparent);animation:ess-mystery-twinkle 3.5s ease-in-out infinite}
+        .ess-mystery-gift{position:relative;flex:0 0 58px;width:58px;height:58px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle,#f7dc9a40 0,transparent 70%)}
+        .ess-mystery-gift svg{width:50px;height:50px;filter:drop-shadow(0 6px 10px #0006);animation:ess-mystery-bounce 2.6s ease-in-out infinite}
+        .ess-mystery-copy{display:grid;gap:3px;flex:1;min-width:0}
+        .ess-mystery-copy small{color:#e2c07c;font-size:10px;font-weight:850;letter-spacing:.14em}
+        .ess-mystery-copy strong{font-size:17px;line-height:1.25;font-weight:800}
+        .ess-mystery-copy strong em{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:700;background:linear-gradient(90deg,#d6ae63,#fbe7b0,#d6ae63);-webkit-background-clip:text;background-clip:text;color:transparent}
+        .ess-mystery-copy>span{color:#f3e6e2b3;font-size:12.5px;line-height:1.45}
+        .ess-mystery-cta{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;padding:10px 16px;border-radius:999px;background:linear-gradient(115deg,#c99a4c,#f7dc9a 50%,#c99a4c);background-size:200% 100%;color:#3a0d0c;font-size:13px;font-weight:850;box-shadow:0 6px 16px #d6ae6340;transition:background-position .5s}
+        .ess-mystery-teaser:hover .ess-mystery-cta{background-position:100% 0}
+        .ess-mystery-cta .material-icons{font-size:17px;transition:transform .25s}
+        .ess-mystery-teaser:hover .ess-mystery-cta .material-icons{transform:translateX(3px)}
+        @keyframes ess-mystery-shine{0%,100%{background-position:120% 0}50%{background-position:-20% 0}}
+        @keyframes ess-mystery-twinkle{50%{opacity:.45}}
+        @keyframes ess-mystery-bounce{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-4px) rotate(3deg)}}
+        @media(max-width:640px){.ess-mystery-teaser{flex-wrap:wrap;padding:16px}.ess-mystery-copy{min-width:calc(100% - 80px)}.ess-mystery-copy strong{font-size:15px}.ess-mystery-cta{width:100%;justify-content:center}}
+        @media(prefers-reduced-motion:reduce){.ess-mystery-teaser *,.ess-mystery-teaser:before{animation:none!important}}
+        </style>
     @endif
 
     @if($activePage==='payroll')
