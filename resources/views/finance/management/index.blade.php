@@ -8,7 +8,7 @@
 
     <nav class="fm-tabs" aria-label="Rubriques financières">
         <a class="{{ $tab==='receivables'?'is-active':'' }}" href="{{ route('finance.management.index',['tab'=>'receivables']) }}"><span class="material-icons">receipt_long</span>À encaisser <b>{{ number_format($receivableTotal,0,',',' ') }} F</b></a>
-        <a class="{{ $tab==='planning'?'is-active':'' }}" href="{{ route('finance.management.index',['tab'=>'planning']) }}"><span class="material-icons">monitoring</span>Dépenses et argent à prévoir</a>
+        <a class="{{ $tab==='planning'?'is-active':'' }}" href="{{ route('finance.management.index',['tab'=>'planning']) }}"><span class="material-icons">trending_up</span>Dépenses et argent à prévoir</a>
         @if(auth()->user()->isAdmin())<a class="{{ $tab==='team'?'is-active':'' }}" href="{{ route('finance.management.index',['tab'=>'team']) }}"><span class="material-icons">groups</span>Avances</a>@endif
         <a class="{{ $tab==='purchases'?'is-active':'' }}" href="{{ route('finance.management.index',['tab'=>'purchases']) }}"><span class="material-icons">shopping_bag</span>Achats de matériel</a>
     </nav>

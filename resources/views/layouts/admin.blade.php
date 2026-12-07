@@ -67,16 +67,6 @@
         .main-wrapper .sidebar .navigation > ul li a.active .icon,
         .main-wrapper .sidebar .navigation > ul li a.active .caret,
         .main-wrapper .sidebar .navigation > ul li a.active .text { color: var(--app-primary-contrast) !important; }
-        .main-wrapper .sidebar .navigation > ul > li > ul > li > a.finance-performance-submenu {
-            display:flex !important;
-            width:calc(100% - 18px) !important;
-            margin-left:18px !important;
-            padding-left:0 !important;
-        }
-        .main-wrapper .sidebar .navigation > ul > li > ul > li > a.finance-performance-submenu .icon,
-        .main-wrapper .sidebar .navigation > ul > li > ul > li > a.finance-performance-submenu .text {
-            margin-left:11px !important;
-        }
         .main-wrapper .sidebar .navigation > ul li ul li a[href*="stock-control"].active,
         .main-wrapper .sidebar .navigation > ul li > a[href="#adminStockControlMenu"].active,
         .main-wrapper .sidebar .navigation > ul li > a[href="#mngStockControlMenu"].active {
