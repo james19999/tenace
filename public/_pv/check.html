@@ -1,5 +1,0 @@
-<!doctype html><html><body><pre id="out">running</pre><script>
-const pages=["cc-en-cours","cc-consigner","cc-historique","cc-lvs","rk-lvs","rk-admin","dds","mb"];
-const out=[];
-(async()=>{for(const p of pages){await new Promise(res=>{const f=document.createElement('iframe');f.style.width='390px';f.style.height='800px';f.src=p+'.html';f.onload=()=>setTimeout(()=>{const d=f.contentDocument;const W=d.documentElement.clientWidth;const main=d.querySelector('.main-content')||d.body;const bad=[];main.querySelectorAll('*').forEach(e=>{const r=e.getBoundingClientRect();if(r.width>0&&r.right>W+2&&!e.closest('.table-responsive')&&getComputedStyle(e).position!=='fixed'){bad.push((e.className&&e.className.baseVal===undefined?e.className:e.tagName).toString().slice(0,60)+' r='+Math.round(r.right))}});out.push(p+' W='+W+' scrollW='+d.documentElement.scrollWidth+' overflow='+bad.length+'\n  '+[...new Set(bad)].slice(0,12).join('\n  '));document.body.appendChild(f);res();},1500);document.body.appendChild(f);});}document.getElementById('out').textContent=out.join('\n');})();
-</script></body></html>

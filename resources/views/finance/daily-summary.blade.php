@@ -121,7 +121,7 @@
 <style>
 .dds-page{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:18px;max-width:1240px;margin:0 auto;padding:clamp(12px,2.5vw,28px);color:var(--app-text,#282f3e)}
 .dds-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;padding:24px 26px;border-radius:18px;background:linear-gradient(120deg,#5a1816,#8c1d1b 60%,#a8322c);color:#fff;box-shadow:0 16px 40px #5a181630}
-.dds-hero a{display:inline-flex;align-items:center;gap:5px;color:#ffffffc0;font-size:12px;font-weight:700;text-decoration:none}
+.dds-hero a,.dds-hero a .material-icons{color:#fff!important}.dds-hero a{display:inline-flex;align-items:center;gap:5px;opacity:.85;font-size:12px;font-weight:700;text-decoration:none}
 .dds-hero a .material-icons{font-size:16px}
 .dds-hero .dds-kicker{display:block;margin-top:12px;color:#f7dc9a}
 .dds-hero h1{margin:6px 0;color:#fff;font-size:clamp(24px,3.4vw,34px);font-weight:850;letter-spacing:-.02em}
@@ -180,6 +180,6 @@
 .dds-moves .is-out{color:#a2271f}
 @media(max-width:1100px){.dds-kpis,.dds-compartments{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:820px){.dds-columns{grid-template-columns:1fr}.dds-shop{grid-template-columns:1fr auto}.dds-bar{grid-column:1/-1;grid-row:2}}
-@media(max-width:560px){.dds-kpis,.dds-compartments{grid-template-columns:1fr}.dds-hero{padding:20px}.dds-panel{padding:16px}.dds-panel>header{flex-direction:column}}
+@media(max-width:560px){.dds-kpis{grid-template-columns:1fr 1fr;gap:8px}.dds-kpis article{flex-direction:column;gap:8px;padding:12px}.dds-kpis article>.material-icons{flex:0 0 auto;width:34px;height:34px;font-size:18px}.dds-kpis strong{font-size:17px;overflow-wrap:anywhere}.dds-kpis small{font-size:11px}.dds-kpis em{font-size:10.5px}.dds-compartments{grid-template-columns:1fr 1fr;gap:8px}.dds-compartments article{padding:11px}.dds-compartments article.is-dg{grid-column:1/-1}.dds-compartments strong{font-size:15px;overflow-wrap:anywhere}.dds-compartments small{font-size:10.5px}.dds-hero{padding:20px}.dds-panel{padding:16px}.dds-panel>header{flex-direction:column}}
 </style>
 @endsection

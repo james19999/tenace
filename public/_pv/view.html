@@ -1,4 +1,0 @@
-<!doctype html><html><body style="margin:0;background:#333"><iframe id="f" style="width:390px;height:4000px;border:0;background:#fff;display:block"></iframe><script>
-const p=new URLSearchParams(location.search).get('p');const f=document.getElementById('f');f.src=p+'.html';
-f.onload=()=>{const d=f.contentDocument;d.querySelectorAll('body *').forEach(e=>{if(getComputedStyle(e).position==='fixed'&&/Installer/.test(e.textContent))e.remove()});const t=d.querySelector(new URLSearchParams(location.search).get('s')||'main,.rk-page,.dds-page,.main-content');if(t){f.contentWindow.scrollTo(0,t.getBoundingClientRect().top+f.contentWindow.scrollY-10)}};
-</script></body></html>

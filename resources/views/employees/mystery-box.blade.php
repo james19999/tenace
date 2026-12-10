@@ -202,6 +202,8 @@
     .mystery-countdown{justify-content:center}
     .mystery-countdown div{flex:1;min-width:0}
     .mystery-countdown b{font-size:22px}
+    .mystery-countdown span{font-size:8px;letter-spacing:.03em}
+    .mystery-countdown{gap:6px}
     .mystery-panel form,.mystery-open-button{width:100%}
 }
 @media(prefers-reduced-motion:reduce){.mystery-card *,.mystery-card *:before,.mystery-card *:after,.mystery-card:after{animation:none!important;transition-duration:.01ms!important}.mystery-confetti{display:none}}
