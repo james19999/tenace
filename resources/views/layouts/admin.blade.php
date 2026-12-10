@@ -50,6 +50,10 @@
             --app-primary-soft: color-mix(in srgb, var(--app-primary) 8%, #fff);
             --app-primary-border: color-mix(in srgb, var(--app-primary) 30%, #fff);
             --app-radius: {{ ['square' => '0px', 'soft' => '8px', 'rounded' => '16px'][$appTheme['corner_style']] ?? '8px' }};
+            /* The dark theme defines these too; without light values every
+               border and muted text using them disappeared in light mode. */
+            --app-muted: color-mix(in srgb, var(--app-text) 58%, #fff);
+            --app-border: color-mix(in srgb, var(--app-text) 14%, #fff);
             --primary: var(--app-primary);
             --indigo: var(--app-primary);
             --secondary: var(--app-secondary);

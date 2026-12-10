@@ -1,110 +1,182 @@
 @extends('layouts.admin')
 
 @section('content')
+@php
+    $qty = fn ($value) => rtrim(rtrim(number_format((float) $value, 3, ',', ' '), '0'), ',');
+    $money = fn ($value) => number_format((int) $value, 0, ',', ' ');
+    $tabLabels = [
+        'en-cours' => [$isCourier ? 'Mes tournées en cours' : 'Tournées en cours', 'local_shipping', $stats['open']],
+        'consigner' => ['Nouvelle consignation', 'add_box', null],
+        'historique' => ['Historique', 'history', $stats['closed']],
+    ];
+@endphp
 <main class="container-fluid courier-consignment-page">
-    <header class="cc-hero"><div><span class="cc-kicker">TENACOS · STOCK ET LIVRAISON</span><h1>{{ $isCourier ? 'Ma tournée' : 'Consignation des livreurs' }}</h1><p>{{ $isCourier ? 'Déclare les produits vendus, reverse l’argent et rends le stock restant en fin de tournée.' : 'Confie le stock au livreur le matin, ajoute des produits si besoin, puis rapproche la tournée et la caisse le soir.' }}</p></div>@if($shop)<span class="cc-location">Boutique · {{ $shop->name }}</span>@endif</header>
+    <header class="cc-hero"><div><span class="cc-kicker">TENACOS · STOCK ET LIVRAISON</span><h1>{{ $isCourier ? 'Ma tournée' : 'Consignation des livreurs' }}</h1><p>{{ $isCourier ? 'Suis les produits qui te sont confiés, tes ventes et l’argent à remettre à la boutique.' : 'Le matin : confier le stock. En journée : les ventes se mettent à jour seules. Le soir : compter le retour, encaisser et clôturer.' }}</p></div>@if($shop)<span class="cc-location">Boutique · {{ $shop->name }}</span>@endif</header>
+
     @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger"><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
     @if(!$isCourier && !$shop)<div class="alert alert-warning">Aucune boutique active n’est affectée à ton compte. Demande à l’administration de définir ta boutique principale ou de te désigner comme responsable boutique.</div>@endif
 
-    @if(!$isCourier && $shop)
+    <section class="cc-stats" aria-label="Résumé">
+        <article><span class="material-icons" aria-hidden="true">local_shipping</span><div><small>Tournées en cours</small><strong>{{ $stats['open'] }}</strong></div></article>
+        @unless($isCourier)<article><span class="material-icons" aria-hidden="true">today</span><div><small>Livreurs sortis aujourd’hui</small><strong>{{ $stats['couriers_today'] }}</strong></div></article>@endunless
+        <article><span class="material-icons" aria-hidden="true">inventory_2</span><div><small>Unités encore chez {{ $isCourier ? 'toi' : 'les livreurs' }}</small><strong>{{ $qty($stats['units_out']) }}</strong></div></article>
+        <article class="is-money"><span class="material-icons" aria-hidden="true">payments</span><div><small>Argent à remettre</small><strong>{{ $money($stats['cash_due']) }} F</strong></div></article>
+    </section>
+
+    @if($stats['stale'] > 0)
+        <div class="cc-stale-alert"><span class="material-icons" aria-hidden="true">warning</span><div><strong>{{ $stats['stale'] }} tournée(s) des jours précédents ne sont pas clôturées.</strong><p>{{ $isCourier ? 'Demande au responsable boutique de les clôturer avec toi.' : 'Tant qu’une tournée n’est pas clôturée, son reste reste compté chez le livreur. Compte le stock rendu puis clôture-la.' }}</p></div></div>
+    @endif
+
+    <nav class="cc-tabs" aria-label="Sections">
+        @foreach($tabs as $key)
+            <a href="{{ route('courier-consignments.index', ['vue' => $key]) }}" class="cc-tab {{ $tab === $key ? 'is-active' : '' }}" @if($tab === $key) aria-current="page" @endif>
+                <span class="material-icons" aria-hidden="true">{{ $tabLabels[$key][1] }}</span>{{ $tabLabels[$key][0] }}@if($tabLabels[$key][2] !== null)<b>{{ $tabLabels[$key][2] }}</b>@endif
+            </a>
+        @endforeach
+    </nav>
+
+    @if($tab === 'consigner')
         <section class="cc-panel">
-            <div class="cc-section-heading"><div><h2>Consigner ou réassortir un livreur</h2><p>Chaque consignation sort du stock boutique et entre dans le stock de tournée.</p></div></div>
+            <div class="cc-section-heading"><div><h2>Consigner ou réassortir un livreur</h2><p>Chaque consignation sort du stock boutique et entre dans le stock de tournée du livreur.</p></div></div>
             @if($couriers->isEmpty() || $products->isEmpty())<p class="cc-empty-inline">@if($couriers->isEmpty())Aucun livreur actif n’est disponible.@elseAucun produit n’a de stock disponible dans cette boutique.@endif</p>@else
                 <form method="POST" action="{{ route('courier-consignments.assign') }}" class="cc-assignment-form">@csrf
-                    <div class="cc-courier-picker">
-                        <label class="cc-field" for="cc-courier-search">Rechercher un livreur</label>
-                        <input type="search" id="cc-courier-search" class="cc-courier-search" placeholder="Nom ou numéro de téléphone…" autocomplete="off" aria-controls="cc-courier-select">
-                        <label class="cc-field" for="cc-courier-select">Livreur à affecter</label>
-                        <select id="cc-courier-select" name="courier_id" required>
-                            <option value="">Choisir un livreur</option>
-                            @foreach($couriers as $courier)
-                                <option value="{{ $courier->id }}" data-search="{{ mb_strtolower($courier->name.' '.$courier->phone) }}">{{ $courier->name }}{{ $courier->phone ? ' · '.$courier->phone : '' }}</option>
-                            @endforeach
-                        </select>
-                        <small class="cc-courier-result" aria-live="polite">{{ $couriers->count() }} livreur(s) disponible(s)</small>
-                    </div>
-                    <p class="cc-help">Une tournée ouverte aujourd’hui sera complétée : cela permet le réassort de midi sans créer un nouveau décompte.</p>
-                    <div class="cc-product-picker">
-                        <div class="cc-product-picker-head"><div><strong>Produits à remettre</strong><small>Choisis une quantité pour chaque produit.</small></div><input type="search" class="cc-product-search" placeholder="Rechercher un produit…" aria-label="Rechercher un produit"></div>
-                        <div class="cc-product-list">
-                            @foreach($products as $product)
-                                <div class="cc-product-row" data-product-name="{{ mb_strtolower($product->name) }}">
-                                    <input type="hidden" name="lines[{{ $loop->index }}][product_id]" value="{{ $product->id }}">
-                                    <div class="cc-product-info"><strong>{{ $product->name }}</strong><span class="cc-product-meta">Prix de vente : {{ number_format($product->price, 0, ',', ' ') }} F</span></div>
-                                    <span class="cc-stock-badge">{{ number_format($product->shop_quantity, 0, ',', ' ') }} en stock</span>
-                                    <div class="cc-quantity" aria-label="Quantité à remettre pour {{ $product->name }}">
-                                        <button type="button" class="cc-quantity-step" data-step="-1" aria-label="Retirer une unité">−</button>
-                                        <input type="number" name="lines[{{ $loop->index }}][quantity]" min="0" max="{{ $product->shop_quantity }}" step="1" value="0" inputmode="numeric" aria-label="Quantité de {{ $product->name }}">
-                                        <button type="button" class="cc-quantity-step" data-step="1" aria-label="Ajouter une unité">+</button>
-                                    </div>
+                    <div class="cc-assign-layout">
+                        <div class="cc-assign-main">
+                            <section class="cc-step">
+                                <header class="cc-step-head"><span class="cc-step-number">1</span><div><h3>Choisir le livreur</h3><p>Si le livreur a déjà une tournée ouverte aujourd’hui, les produits s’y ajoutent (réassort de midi).</p></div></header>
+                                <div class="cc-courier-picker">
+                                    <label class="cc-field" for="cc-courier-search">Rechercher
+                                        <span class="cc-input-icon"><span class="material-icons" aria-hidden="true">search</span><input type="search" id="cc-courier-search" class="cc-courier-search" placeholder="Nom ou téléphone…" autocomplete="off" aria-controls="cc-courier-select"></span>
+                                    </label>
+                                    <label class="cc-field" for="cc-courier-select">Livreur à affecter
+                                        <select id="cc-courier-select" name="courier_id" required>
+                                            <option value="">Choisir un livreur</option>
+                                            @foreach($couriers as $courier)
+                                                <option value="{{ $courier->id }}" data-search="{{ mb_strtolower($courier->name.' '.$courier->phone) }}" @selected((string) old('courier_id') === (string) $courier->id)>{{ $courier->name }}{{ $courier->phone ? ' · '.$courier->phone : '' }}</option>
+                                            @endforeach
+                                        </select>
+                                    </label>
+                                    <small class="cc-courier-result" aria-live="polite">{{ $couriers->count() }} livreur(s) disponible(s)</small>
                                 </div>
-                            @endforeach
-                            <p class="cc-no-products" hidden>Aucun produit ne correspond à cette recherche.</p>
+                            </section>
+
+                            <section class="cc-step cc-product-picker">
+                                <header class="cc-step-head"><span class="cc-step-number">2</span><div><h3>Produits à remettre</h3><p>Utilise + et − ou saisis la quantité. Le maximum est le stock de la boutique.</p></div>
+                                    <span class="cc-input-icon cc-product-search-wrap"><span class="material-icons" aria-hidden="true">search</span><input type="search" class="cc-product-search" placeholder="Rechercher un produit…" aria-label="Rechercher un produit"></span>
+                                </header>
+                                <div class="cc-product-list">
+                                    @foreach($products as $product)
+                                        <div class="cc-product-row" data-product-name="{{ mb_strtolower($product->name) }}" data-product-label="{{ $product->name }}" data-price="{{ (int) $product->price }}">
+                                            <input type="hidden" name="lines[{{ $loop->index }}][product_id]" value="{{ $product->id }}">
+                                            <div class="cc-product-info"><strong>{{ $product->name }}</strong><span class="cc-product-meta">{{ number_format($product->price, 0, ',', ' ') }} F l’unité</span></div>
+                                            <span class="cc-stock-badge {{ $product->shop_quantity <= 5 ? 'is-low' : '' }}">{{ number_format($product->shop_quantity, 0, ',', ' ') }} en boutique</span>
+                                            <div class="cc-quantity" aria-label="Quantité à remettre pour {{ $product->name }}">
+                                                <button type="button" class="cc-quantity-step" data-step="-1" aria-label="Retirer une unité">−</button>
+                                                <input type="number" name="lines[{{ $loop->index }}][quantity]" min="0" max="{{ $product->shop_quantity }}" step="1" value="{{ (int) old('lines.'.$loop->index.'.quantity', 0) }}" inputmode="numeric" aria-label="Quantité de {{ $product->name }}">
+                                                <button type="button" class="cc-quantity-step" data-step="1" aria-label="Ajouter une unité">+</button>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                    <p class="cc-no-products" hidden>Aucun produit ne correspond à cette recherche.</p>
+                                </div>
+                                <nav class="cc-product-pagination" aria-label="Pages des produits">
+                                    <button type="button" class="cc-page-button cc-page-prev" disabled><span class="material-icons" aria-hidden="true">chevron_left</span>Précédent</button>
+                                    <span class="cc-page-status" aria-live="polite"></span>
+                                    <button type="button" class="cc-page-button cc-page-next">Suivant<span class="material-icons" aria-hidden="true">chevron_right</span></button>
+                                </nav>
+                            </section>
                         </div>
-                        <nav class="cc-product-pagination" aria-label="Pages des produits">
-                            <button type="button" class="cc-page-button cc-page-prev" disabled>Précédent</button>
-                            <span class="cc-page-status" aria-live="polite"></span>
-                            <button type="button" class="cc-page-button cc-page-next">Suivant</button>
-                        </nav>
-                        <div class="cc-picker-footer"><span><strong class="cc-selected-count">0</strong> produit(s) avec une quantité</span><span>Maximum selon le stock disponible</span></div>
+
+                        <aside class="cc-assign-aside">
+                            <section class="cc-step cc-summary">
+                                <header class="cc-step-head"><span class="cc-step-number">3</span><div><h3>Récapitulatif</h3><p>Vérifie avant de confirmer.</p></div></header>
+                                <div class="cc-summary-courier"><span class="material-icons" aria-hidden="true">person</span><span data-summary-courier>Aucun livreur choisi</span></div>
+                                <ul class="cc-summary-list" data-summary-list></ul>
+                                <p class="cc-summary-empty" data-summary-empty>Aucun produit sélectionné.</p>
+                                <dl class="cc-summary-totals">
+                                    <div><dt>Produits</dt><dd><strong class="cc-selected-count">0</strong></dd></div>
+                                    <div><dt>Unités</dt><dd data-summary-units>0</dd></div>
+                                    <div class="is-total"><dt>Valeur de vente</dt><dd data-summary-value>0 F</dd></div>
+                                </dl>
+                                <label class="cc-field">Note facultative<textarea name="notes" rows="2" maxlength="1000" placeholder="Ex. Réassort de midi">{{ old('notes') }}</textarea></label>
+                                <button class="btn btn-primary cc-submit-assignment" type="submit"><span class="cc-submit-label"><span class="material-icons" aria-hidden="true">check_circle</span>Confirmer la remise</span><span class="cc-submit-loading" hidden><span class="cc-spinner" aria-hidden="true"></span>Remise en cours…</span></button>
+                            </section>
+                        </aside>
                     </div>
-                    <label class="cc-field">Note facultative<textarea name="notes" rows="2" maxlength="1000" placeholder="Ex. Réassort de midi"></textarea></label>
-                    <button class="btn btn-primary cc-submit-assignment" type="submit"><span class="cc-submit-label">Confirmer la remise des produits</span><span class="cc-submit-loading" hidden><span class="cc-spinner" aria-hidden="true"></span>Remise en cours…</span></button>
                 </form>
             @endif
         </section>
-    @endif
-
-    <section class="cc-panel">
-        <div class="cc-section-heading"><div><h2>{{ $isCourier ? 'Mes tournées récentes' : 'Suivi des tournées' }}</h2><p>{{ $isCourier ? 'Consulte les produits confiés, tes ventes et les versements déjà remis.' : 'Les dossiers sont regroupés par livreur pour suivre chaque tournée au même endroit.' }}</p></div><span class="cc-run-count">{{ $totalRunCount }} tournée(s)</span></div>
-        <div class="cc-run-list cc-courier-groups">
-            @forelse($runs as $courierRuns)
-                @php
-                    $groupCourier = $courierRuns->first()->courier;
-                    $groupOutstanding = $courierRuns->sum(fn ($item) => max(0, (int) $item->cash_expected - (int) $item->cash_received));
-                    $groupOpenCount = $courierRuns->where('status', 'open')->count();
-                @endphp
-                <details class="cc-courier-group" @if($loop->first) open @endif>
-                    <summary class="cc-courier-group-head">
-                        <span class="cc-courier-group-icon material-icons" aria-hidden="true">local_shipping</span>
-                        <span class="cc-courier-group-name"><strong>{{ $groupCourier->name }}</strong><small>{{ $courierRuns->count() }} dossier(s) · {{ $groupOpenCount }} tournée(s) en cours</small></span>
-                        <span class="cc-courier-group-balance"><small>À remettre</small><strong>{{ number_format($groupOutstanding,0,',',' ') }} F</strong></span>
-                        <span class="cc-courier-group-chevron material-icons" aria-hidden="true">expand_more</span>
-                    </summary>
-                    <div class="cc-courier-runs">
-                    @foreach($courierRuns as $run)
-                @php
-                    $soldValue = (int) round((float) $run->lines->sum(fn ($line) => (float) $line->quantity_sold * (int) $line->unit_price));
-                    $cashExpected = (int) $run->cash_expected;
-                    $outstandingCash = max(0, $cashExpected - (int) $run->cash_received);
-                    $quantityLeft = (float) $run->lines->sum(fn ($line) => (float) $line->quantity_assigned - (float) $line->quantity_sold - (float) $line->quantity_returned);
-                @endphp
-                <article class="cc-run-card">
-                    <header class="cc-run-header">
-                        <div class="cc-run-identity">
-                                <span class="cc-run-avatar material-icons" aria-hidden="true">receipt_long</span>
-                            <div class="cc-run-person">
-                                <span class="cc-reference">{{ $run->reference }}</span>
-                                <h3>Tournée du {{ $run->run_date->format('d/m/Y') }}</h3>
-                                <div class="cc-run-meta"><span>{{ $run->shop->name }}</span></div>
-                            </div>
-                        </div>
-                        <span class="cc-status {{ $run->status==='closed'?'is-closed':'is-open' }}">{{ $run->status==='closed'?'Tournée clôturée':'Tournée en cours' }}</span>
-                    </header>
-                    <div class="cc-totals">
-                        <div><span>Unités confiées</span><strong>{{ rtrim(rtrim(number_format((float)$run->lines->sum('quantity_assigned'),3,',',' '),'0'),',') }}</strong></div>
-                        <div><span>Unités vendues</span><strong>{{ rtrim(rtrim(number_format((float)$run->lines->sum('quantity_sold'),3,',',' '),'0'),',') }}</strong></div>
-                        <div><span>Valeur des produits vendus</span><strong>{{ number_format($soldValue,0,',',' ') }} F</strong></div>
-                        <div class="cc-total-due"><span>Part des produits à remettre</span><strong>{{ number_format($outstandingCash,0,',',' ') }} F</strong></div>
-                    </div>
-                    <section class="cc-run-products">
-                        <div class="cc-run-subheading"><h4>Détail des produits</h4><span>{{ $run->lines->count() }} référence(s)</span></div>
-                        <div class="table-responsive"><table class="table cc-table"><thead><tr><th>Produit</th><th>Confié</th><th>Vendu</th><th>Retourné</th><th>Prix unitaire</th></tr></thead><tbody>@foreach($run->lines as $line)<tr><td><strong>{{ $line->product->name }}</strong></td><td>{{ rtrim(rtrim(number_format((float)$line->quantity_assigned,3,',',' '),'0'),',') }}</td><td>{{ rtrim(rtrim(number_format((float)$line->quantity_sold,3,',',' '),'0'),',') }}</td><td>{{ rtrim(rtrim(number_format((float)$line->quantity_returned,3,',',' '),'0'),',') }}</td><td>{{ number_format($line->unit_price,0,',',' ') }} F</td></tr>@endforeach</tbody></table></div>
-                    </section>
-                    @if($run->status==='open' && $isCourier)
-                        <div class="cc-courier-auto-note"><span class="material-icons" aria-hidden="true">sync</span><div><strong>Ventes mises à jour automatiquement</strong><p>Les quantités vendues et les espèces encaissées se mettent à jour à chaque livraison validée. Le responsable boutique vérifiera le stock rendu et confirmera la remise d’argent.</p></div></div>
-                    @elseif($run->status==='open')
+    @else
+        <section class="cc-panel">
+            <div class="cc-section-heading">
+                <div><h2>{{ $tab === 'historique' ? 'Tournées clôturées' : ($isCourier ? 'Mes tournées en cours' : 'Tournées en cours') }}</h2><p>{{ $tab === 'historique' ? 'Les tournées terminées, avec leur bon de déconsignation.' : 'Regroupées par livreur. Les plus anciennes non clôturées sont signalées en orange.' }}</p></div>
+                <span class="cc-run-count">{{ $totalRunCount }} tournée(s)</span>
+            </div>
+            @if(!$isCourier && $runs->count() > 1)
+                <input type="search" class="cc-group-search" placeholder="Rechercher un livreur…" aria-label="Rechercher un livreur">
+            @endif
+            <div class="cc-run-list cc-courier-groups">
+                @forelse($runs as $courierRuns)
+                    @php
+                        $groupCourier = $courierRuns->first()->courier;
+                        $groupOutstanding = $courierRuns->sum(fn ($item) => max(0, (int) $item->cash_expected - (int) $item->cash_received));
+                        $groupLeft = $courierRuns->sum(fn ($item) => $item->lines->sum(fn ($line) => max(0, (float) $line->quantity_assigned - (float) $line->quantity_sold - (float) $line->quantity_returned)));
+                        $groupStale = $courierRuns->filter(fn ($item) => $item->status === 'open' && $item->run_date->lt(today()))->count();
+                    @endphp
+                    <details class="cc-courier-group {{ $groupStale ? 'has-stale' : '' }}" data-courier-name="{{ mb_strtolower($groupCourier->name) }}" @if($loop->first || $isCourier) open @endif>
+                        <summary class="cc-courier-group-head">
+                            <span class="cc-courier-group-icon material-icons" aria-hidden="true">{{ $tab === 'historique' ? 'task_alt' : 'local_shipping' }}</span>
+                            <span class="cc-courier-group-name"><strong>{{ $groupCourier->name }}</strong><small>{{ $courierRuns->count() }} tournée(s)@if($groupStale) · <em>{{ $groupStale }} non clôturée(s) des jours précédents</em>@endif</small></span>
+                            @if($tab !== 'historique')
+                                <span class="cc-courier-group-balance"><small>Unités en main · À remettre</small><strong>{{ $qty($groupLeft) }} · {{ $money($groupOutstanding) }} F</strong></span>
+                            @else
+                                <span class="cc-courier-group-balance"><small>Dernière tournée</small><strong>{{ $courierRuns->first()->run_date->format('d/m/Y') }}</strong></span>
+                            @endif
+                            <span class="cc-courier-group-chevron material-icons" aria-hidden="true">expand_more</span>
+                        </summary>
+                        <div class="cc-courier-runs">
+                        @foreach($courierRuns as $run)
+                            @php
+                                $soldValue = (int) round((float) $run->lines->sum(fn ($line) => (float) $line->quantity_sold * (int) $line->unit_price));
+                                $cashExpected = (int) $run->cash_expected;
+                                $outstandingCash = max(0, $cashExpected - (int) $run->cash_received);
+                                $quantityLeft = (float) $run->lines->sum(fn ($line) => max(0, (float) $line->quantity_assigned - (float) $line->quantity_sold - (float) $line->quantity_returned));
+                                $isStale = $run->status === 'open' && $run->run_date->lt(today());
+                            @endphp
+                            @if($run->status === 'closed')
+                                <article class="cc-closed-row">
+                                    <span class="material-icons" aria-hidden="true">receipt_long</span>
+                                    <div><strong>Tournée du {{ $run->run_date->format('d/m/Y') }}</strong><small>{{ $run->reference }} · clôturée {{ $run->closed_at?->format('d/m/Y H:i') }}</small></div>
+                                    <dl><div><dt>Confié</dt><dd>{{ $qty($run->lines->sum('quantity_assigned')) }}</dd></div><div><dt>Vendu</dt><dd>{{ $qty($run->lines->sum('quantity_sold')) }}</dd></div><div><dt>Rendu</dt><dd>{{ $qty($run->lines->sum('quantity_returned')) }}</dd></div><div><dt>Argent remis</dt><dd>{{ $money($run->cash_received) }} F</dd></div></dl>
+                                    <a class="btn btn-sm btn-outline-primary" href="{{ route('courier-consignments.receipt',$run) }}">Voir le bon</a>
+                                </article>
+                            @else
+                            <article class="cc-run-card {{ $isStale ? 'is-stale' : '' }}">
+                                <header class="cc-run-header">
+                                    <div class="cc-run-identity">
+                                        <span class="cc-run-avatar material-icons" aria-hidden="true">receipt_long</span>
+                                        <div class="cc-run-person">
+                                            <span class="cc-reference">{{ $run->reference }}</span>
+                                            <h3>Tournée du {{ $run->run_date->format('d/m/Y') }}</h3>
+                                            <div class="cc-run-meta"><span>{{ $run->shop->name }}</span></div>
+                                        </div>
+                                    </div>
+                                    <span class="cc-status {{ $isStale ? 'is-stale' : 'is-open' }}">{{ $isStale ? 'À clôturer · ouverte depuis '.$run->run_date->diffInDays(today()).' j' : 'En cours aujourd’hui' }}</span>
+                                </header>
+                                <div class="cc-totals">
+                                    <div><span>Confiées</span><strong>{{ $qty($run->lines->sum('quantity_assigned')) }}</strong></div>
+                                    <div><span>Vendues</span><strong>{{ $qty($run->lines->sum('quantity_sold')) }}</strong></div>
+                                    <div><span>Encore en main</span><strong>{{ $qty($quantityLeft) }}</strong></div>
+                                    <div class="cc-total-due"><span>Argent à remettre</span><strong>{{ $money($outstandingCash) }} F</strong></div>
+                                </div>
+                                <section class="cc-run-products">
+                                    <div class="cc-run-subheading"><h4>Détail des produits</h4><span>{{ $run->lines->count() }} produit(s) · ventes {{ $money($soldValue) }} F</span></div>
+                                    <div class="table-responsive"><table class="table cc-table"><thead><tr><th>Produit</th><th>Confié</th><th>Vendu</th><th>Rendu</th><th>En main</th><th>Prix</th></tr></thead><tbody>@foreach($run->lines as $line)@php($lineLeft = max(0, (float)$line->quantity_assigned - (float)$line->quantity_sold - (float)$line->quantity_returned))<tr><td><strong>{{ $line->product->name }}</strong></td><td>{{ $qty($line->quantity_assigned) }}</td><td>{{ $qty($line->quantity_sold) }}</td><td>{{ $qty($line->quantity_returned) }}</td><td class="{{ $lineLeft > 0 ? 'cc-left' : 'cc-left-zero' }}">{{ $qty($lineLeft) }}</td><td>{{ $money($line->unit_price) }} F</td></tr>@endforeach</tbody></table></div>
+                                </section>
+                                @if($isCourier)
+                                    <div class="cc-courier-auto-note"><span class="material-icons" aria-hidden="true">sync</span><div><strong>Ventes mises à jour automatiquement</strong><p>Les quantités vendues et les espèces encaissées se mettent à jour à chaque livraison validée. Le responsable boutique vérifiera le stock rendu et confirmera la remise d’argent.</p></div></div>
+                                @else
                         <details class="cc-settlement"><summary>Vérifier le retour et enregistrer la remise</summary>
                             <form method="POST" action="{{ route('courier-consignments.settle',$run) }}" class="cc-settlement-form">@csrf
                                 <p class="cc-help">Les quantités vendues viennent automatiquement des commandes livrées. Compte le stock physiquement rendu et saisis les espèces réellement reçues.</p>
@@ -116,9 +188,7 @@
                                 <div class="cc-buttons"><button class="btn btn-outline-primary" type="submit">Enregistrer ce point et ce versement</button><button class="btn btn-primary" type="submit" name="close_run" value="1">Clôturer et générer le bon</button></div>
                             </form>
                         </details>
-                    @else
-                        <a class="btn btn-outline-primary" href="{{ route('courier-consignments.receipt',$run) }}">Voir le bon de déconsignation</a>
-                    @endif
+                                @endif
                     @if($run->events->isNotEmpty())
                         <details class="cc-history">
                             <summary>Historique de la tournée · {{ $run->events->count() }} opération(s)</summary>
@@ -137,16 +207,19 @@
                             </ul>
                         </details>
                     @endif
-                </article>
-                    @endforeach
-                    </div>
-                </details>
-            @empty
-                <div class="cc-empty"><span class="material-icons">local_shipping</span><strong>Aucune tournée à afficher</strong><p>Les consignations et tournées de la boutique apparaîtront ici.</p></div>
-            @endforelse
-        </div>
-        <div class="cc-pagination">{{ $runs->links() }}</div>
-    </section>
+                            </article>
+                            @endif
+                        @endforeach
+                        </div>
+                    </details>
+                @empty
+                    <div class="cc-empty"><span class="material-icons">{{ $tab === 'historique' ? 'history' : 'local_shipping' }}</span><strong>{{ $tab === 'historique' ? 'Aucune tournée clôturée' : 'Aucune tournée en cours' }}</strong><p>{{ $tab === 'historique' ? 'Les tournées clôturées apparaîtront ici avec leur bon.' : ($isCourier ? 'Ta tournée apparaîtra ici dès que la boutique te confiera des produits.' : 'Utilise l’onglet « Nouvelle consignation » pour confier des produits à un livreur.') }}</p></div>
+                @endforelse
+                <p class="cc-no-group" hidden>Aucun livreur ne correspond à cette recherche.</p>
+            </div>
+            <div class="cc-pagination">{{ $runs->appends(['vue' => $tab])->links() }}</div>
+        </section>
+    @endif
 </main>
 <script>
 function ccNormalize(value) {
@@ -242,8 +315,152 @@ document.querySelectorAll('.cc-assignment-form').forEach(function (form) {
         button.querySelector('.cc-submit-loading').hidden = false;
     });
 });
+document.querySelectorAll('.cc-group-search').forEach(function (search) {
+    var groups = Array.from(document.querySelectorAll('.cc-courier-group'));
+    var empty = document.querySelector('.cc-no-group');
+    search.addEventListener('input', function () {
+        var query = ccNormalize(search.value);
+        var visible = 0;
+        groups.forEach(function (group) {
+            var match = ccNormalize(group.dataset.courierName).includes(query);
+            group.hidden = !match;
+            if (match) visible++;
+        });
+        if (empty) empty.hidden = visible > 0;
+    });
+});
+(function () {
+    var form = document.querySelector('.cc-assignment-form');
+    if (!form) return;
+    var list = form.querySelector('[data-summary-list]');
+    var empty = form.querySelector('[data-summary-empty]');
+    var courierSelect = form.querySelector('#cc-courier-select');
+    var courierLabel = form.querySelector('[data-summary-courier]');
+    var money = function (n) { return new Intl.NumberFormat('fr-FR').format(n) + ' F'; };
+    function refresh() {
+        var units = 0, value = 0;
+        list.innerHTML = '';
+        form.querySelectorAll('.cc-product-row').forEach(function (row) {
+            var input = row.querySelector('input[type="number"]');
+            var quantity = Number(input.value || 0);
+            row.classList.toggle('is-selected', quantity > 0);
+            if (quantity <= 0) return;
+            units += quantity;
+            value += quantity * Number(row.dataset.price || 0);
+            var item = document.createElement('li');
+            var name = document.createElement('span');
+            name.textContent = row.dataset.productLabel;
+            var qty = document.createElement('b');
+            qty.textContent = '× ' + quantity;
+            item.append(name, qty);
+            list.appendChild(item);
+        });
+        empty.hidden = list.children.length > 0;
+        form.querySelector('[data-summary-units]').textContent = new Intl.NumberFormat('fr-FR').format(units);
+        form.querySelector('[data-summary-value]').textContent = money(value);
+        var selected = courierSelect.selectedOptions[0];
+        courierLabel.textContent = selected && selected.value ? selected.textContent.trim() : 'Aucun livreur choisi';
+        courierLabel.parentElement.classList.toggle('is-set', !!(selected && selected.value));
+    }
+    form.addEventListener('input', refresh);
+    form.addEventListener('change', refresh);
+    form.querySelectorAll('.cc-quantity-step').forEach(function (button) { button.addEventListener('click', function () { setTimeout(refresh); }); });
+    refresh();
+})();
 </script>
 <style>
+.cc-assign-layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.cc-assign-main{display:grid;gap:16px;min-width:0}
+.cc-assign-aside{position:sticky;top:76px}
+.cc-assignment-form .cc-step{padding:18px;border:1px solid var(--app-border);border-radius:12px;background:var(--app-surface)}
+.cc-step-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px}
+.cc-step-head>div{flex:1;min-width:0}
+.cc-step-head h3{margin:0;color:var(--app-text);font-size:16px;font-weight:800}
+.cc-step-head p{margin:2px 0 0;color:var(--app-muted);font-size:12px}
+.cc-step-number{flex:0 0 auto;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--app-primary);color:#fff;font-size:14px;font-weight:800}
+.cc-assignment-form .cc-courier-picker{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px;max-width:none;padding:0;border:0;background:none}
+.cc-assignment-form .cc-courier-picker .cc-courier-result{grid-column:1/-1;color:var(--app-muted)}
+.cc-assignment-form .cc-field{display:grid;gap:6px;margin:0;color:var(--app-text);font-size:12px;font-weight:700}
+.cc-assignment-form .cc-field select,.cc-assignment-form .cc-field textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--app-border);border-radius:8px;background:var(--app-surface);color:var(--app-text);font-weight:500}
+.cc-input-icon{position:relative;display:block}
+.cc-input-icon>.material-icons{position:absolute;top:50%;left:11px;transform:translateY(-50%);color:var(--app-muted);font-size:19px;pointer-events:none}
+.cc-input-icon input{width:100%;height:44px;padding:10px 12px 10px 38px!important;border:1px solid var(--app-border);border-radius:8px;background:var(--app-surface);color:var(--app-text);font-weight:500}
+.cc-product-search-wrap{flex:0 0 260px}
+.cc-assignment-form .cc-product-picker{display:block}
+.cc-assignment-form .cc-product-list{display:grid;gap:8px}
+.cc-assignment-form .cc-product-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:14px;padding:12px 14px;border:1px solid var(--app-border);border-radius:10px;background:var(--app-surface);transition:border-color .15s,background .15s}
+.cc-assignment-form .cc-product-row.is-selected{border-color:var(--app-primary);background:color-mix(in srgb,var(--app-primary) 5%,var(--app-surface))}
+.cc-assignment-form .cc-product-info strong{display:block;font-size:14px}
+.cc-assignment-form .cc-product-meta{color:var(--app-muted);font-size:12px}
+.cc-assignment-form .cc-stock-badge{padding:5px 10px;border-radius:999px;background:color-mix(in srgb,#287149 10%,var(--app-surface));color:#287149;font-size:11px;font-weight:700;white-space:nowrap}
+.cc-assignment-form .cc-stock-badge.is-low{background:color-mix(in srgb,#d98a14 14%,var(--app-surface));color:#9a5a00}
+.cc-assignment-form .cc-quantity{display:grid;grid-template-columns:36px 64px 36px;gap:6px;align-items:center}
+.cc-assignment-form .cc-quantity-step{width:36px;height:36px;border:1px solid var(--app-border);border-radius:8px;background:var(--app-surface);color:var(--app-primary);font-size:18px;font-weight:800;line-height:1}
+.cc-assignment-form .cc-quantity-step:hover{background:color-mix(in srgb,var(--app-primary) 8%,var(--app-surface))}
+.cc-assignment-form .cc-product-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.cc-assignment-form .cc-page-button{display:inline-flex;align-items:center;gap:2px;padding:7px 12px;border:1px solid var(--app-border);border-radius:8px;background:var(--app-surface);color:var(--app-text);font-size:12px;font-weight:700}
+.cc-assignment-form .cc-page-button:disabled{opacity:.45}
+.cc-assignment-form .cc-page-button .material-icons{font-size:18px}
+.cc-assignment-form .cc-page-status{color:var(--app-muted);font-size:12px}
+.cc-summary-courier{display:flex;align-items:center;gap:8px;margin-bottom:12px;padding:10px 12px;border:1px dashed var(--app-border);border-radius:8px;color:var(--app-muted);font-size:13px}
+.cc-summary-courier.is-set{border-style:solid;border-color:var(--app-primary);color:var(--app-text);font-weight:700}
+.cc-summary-courier .material-icons{color:var(--app-primary);font-size:19px}
+.cc-summary-list{display:grid;gap:6px;max-height:240px;margin:0 0 10px;padding:0;overflow:auto;list-style:none}
+.cc-summary-list li{display:flex;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:7px;background:color-mix(in srgb,var(--app-text) 4%,var(--app-surface));font-size:13px}
+.cc-summary-list b{color:var(--app-primary);white-space:nowrap}
+.cc-summary-empty{margin:0 0 10px;color:var(--app-muted);font-size:12.5px;text-align:center}
+.cc-summary-totals{display:grid;gap:6px;margin:0 0 14px;padding:12px 0;border-top:1px solid var(--app-border);border-bottom:1px solid var(--app-border)}
+.cc-summary-totals div{display:flex;justify-content:space-between;font-size:13px}
+.cc-summary-totals dt{color:var(--app-muted);font-weight:600}
+.cc-summary-totals dd{margin:0;color:var(--app-text);font-weight:800}
+.cc-summary-totals .is-total dd{color:var(--app-primary);font-size:17px}
+.cc-summary .cc-field{margin-bottom:12px}
+.cc-assignment-form .cc-submit-assignment{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:46px;margin-top:12px;font-weight:800}
+.cc-submit-label{display:inline-flex;align-items:center;gap:6px}
+.cc-assignment-form .cc-step{border:1px solid var(--app-border)!important;border-radius:12px!important;box-shadow:0 3px 12px rgba(20,30,45,.04)}
+.cc-assignment-form .cc-step-number{border-radius:50%!important}
+.cc-assignment-form .cc-input-icon input,.cc-assignment-form .cc-field select,.cc-assignment-form .cc-field textarea,.cc-assignment-form .cc-quantity input{border:1px solid var(--app-border)!important;border-radius:8px!important;background:color-mix(in srgb,var(--app-text) 3%,var(--app-surface))!important;box-shadow:none!important}
+.cc-assignment-form .cc-input-icon input:focus,.cc-assignment-form .cc-field select:focus,.cc-assignment-form .cc-field textarea:focus,.cc-assignment-form .cc-quantity input:focus{border-color:var(--app-primary)!important;outline:2px solid color-mix(in srgb,var(--app-primary) 18%,transparent)}
+.cc-assignment-form .cc-quantity-step{border:1px solid var(--app-border)!important;border-radius:8px!important}
+.cc-assignment-form .cc-product-row{border:1px solid var(--app-border)!important;border-radius:10px!important}
+.cc-assignment-form .cc-product-row.is-selected{border-color:var(--app-primary)!important}
+.cc-summary-courier{border-radius:8px!important}
+.cc-summary-courier:not(.is-set){border:1px dashed var(--app-border)!important}
+@media(max-width:1100px){.cc-assign-layout{grid-template-columns:1fr}.cc-assign-aside{position:static}}
+@media(max-width:640px){.cc-assignment-form .cc-courier-picker{grid-template-columns:1fr}.cc-step-head{flex-wrap:wrap}.cc-product-search-wrap{flex:1 1 100%}.cc-assignment-form .cc-product-row{grid-template-columns:minmax(0,1fr) auto}.cc-assignment-form .cc-quantity{grid-column:1/-1;justify-self:end}}
+
+.cc-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:14px}
+.cc-stats article{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--app-border);border-radius:var(--app-radius);background:var(--app-surface)}
+.cc-stats .material-icons{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:color-mix(in srgb,var(--app-primary) 10%,var(--app-surface));color:var(--app-primary)}
+.cc-stats small{display:block;color:var(--app-muted);font-size:11px}
+.cc-stats strong{color:var(--app-text);font-size:20px;font-weight:800}
+.cc-stats .is-money strong{color:var(--app-primary)}
+.cc-stale-alert{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px;padding:13px 16px;border:1px solid #e0a84a;border-left:5px solid #d98a14;border-radius:var(--app-radius);background:color-mix(in srgb,#f6b73c 12%,var(--app-surface))}
+.cc-stale-alert .material-icons{color:#c77a0a}
+.cc-stale-alert strong{color:var(--app-text);font-size:14px}
+.cc-stale-alert p{margin:2px 0 0;color:var(--app-muted);font-size:12.5px}
+.cc-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;padding:5px;border:1px solid var(--app-border);border-radius:12px;background:var(--app-surface)}
+.cc-tab{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:9px;color:var(--app-muted);font-weight:700;font-size:13.5px;text-decoration:none!important}
+.cc-tab:hover{background:color-mix(in srgb,var(--app-primary) 6%,var(--app-surface));color:var(--app-primary)}
+.cc-tabs a.cc-tab.is-active,.cc-tabs a.cc-tab.is-active:hover,.cc-tabs a.cc-tab.is-active .material-icons{background:var(--app-primary);color:#fff!important}.cc-tabs a.cc-tab.is-active b{background:#ffffff33;color:#fff!important}
+.cc-tab .material-icons{font-size:19px}
+.cc-tab b{padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--app-primary) 12%,var(--app-surface));font-size:11px}
+.cc-group-search{width:100%;max-width:360px;height:40px;margin:0 0 12px;padding:8px 12px;border:1px solid var(--app-border);border-radius:8px;background:var(--app-surface);color:var(--app-text)}
+.cc-courier-group.has-stale{border-color:#e0a84a}
+.cc-courier-group-name em{color:#c77a0a;font-style:normal;font-weight:700}
+.cc-run-card.is-stale{border-color:#e0a84a;border-left:4px solid #d98a14}
+.cc-status.is-stale{background:color-mix(in srgb,#f6b73c 20%,var(--app-surface));color:#9a5a00}
+.cc-left{color:var(--app-primary);font-weight:800}
+.cc-left-zero{color:var(--app-muted)}
+.cc-closed-row{display:grid;grid-template-columns:auto minmax(150px,1fr) auto auto;align-items:center;gap:14px;padding:12px 14px;border:1px solid var(--app-border);border-radius:8px;background:var(--app-surface)}
+.cc-closed-row>.material-icons{color:#287149}
+.cc-closed-row strong{display:block;font-size:14px}
+.cc-closed-row small{color:var(--app-muted);font-size:11px}
+.cc-closed-row dl{display:flex;gap:16px;margin:0}
+.cc-closed-row dt{color:var(--app-muted);font-size:10px;font-weight:600}
+.cc-closed-row dd{margin:0;font-weight:800;font-size:13px}
+@media(max-width:760px){.cc-closed-row{grid-template-columns:auto 1fr}.cc-closed-row dl,.cc-closed-row .btn{grid-column:1/-1}.cc-closed-row dl{flex-wrap:wrap}.cc-tab{flex:1 1 auto;justify-content:center;padding:9px 10px;font-size:12.5px}}
+
 .courier-consignment-page{max-width:1320px;padding:clamp(14px,2vw,28px);color:var(--app-text)}.cc-hero,.cc-panel,.cc-run-card{background:var(--app-surface);border:1px solid var(--app-border);border-radius:var(--app-radius);box-shadow:0 4px 16px rgba(20,30,45,.035)}.cc-hero{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:22px;margin-bottom:16px}.cc-kicker,.cc-reference{color:var(--app-primary);font-size:10px;font-weight:850;letter-spacing:.06em}.cc-hero h1{margin:5px 0;font-size:clamp(24px,3vw,34px);font-weight:850}.cc-hero p,.cc-section-heading p{margin:0;color:var(--app-muted);font-size:13px}.cc-location{padding:9px 12px;background:color-mix(in srgb,var(--app-primary) 8%,var(--app-surface));border-radius:7px;font-size:12px;font-weight:750}.cc-panel{padding:20px;margin-bottom:16px}.cc-section-heading{display:flex;justify-content:space-between;gap:14px;margin-bottom:15px}.cc-section-heading h2{margin:0 0 4px;font-size:19px;font-weight:820}.cc-assignment-form{display:grid;gap:13px}.cc-field{display:grid;gap:6px;margin:0;font-size:12px;font-weight:750}.cc-field input,.cc-field select,.cc-field textarea,.cc-product-search,.cc-quantity input,.cc-settlement-line input{min-width:0;width:100%;padding:9px 11px;border:1px solid var(--app-border);border-radius:6px;background:var(--app-surface);color:var(--app-text)}.cc-field select,.cc-field input,.cc-quantity input,.cc-settlement-line input{height:42px}.cc-help,.cc-field small{margin:0;color:var(--app-muted);font-size:11px;line-height:1.45}.cc-product-picker{border:1px solid var(--app-border);border-radius:8px;overflow:hidden}.cc-product-picker-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:color-mix(in srgb,var(--app-text) 4%,var(--app-surface))}.cc-product-picker-head strong{font-size:13px}.cc-product-search{max-width:310px;background:var(--app-surface)}.cc-product-list{max-height:370px;overflow:auto}.cc-product-row{display:grid;grid-template-columns:minmax(0,1fr) 130px;align-items:center;gap:12px;padding:10px 12px;margin:0;border-top:1px solid var(--app-border)}.cc-product-row[hidden]{display:none}.cc-product-row>span:first-child{display:grid;gap:3px;min-width:0}.cc-product-row strong{font-size:12px;overflow-wrap:anywhere}.cc-product-row small,.cc-run-header small{color:var(--app-muted);font-size:10px}.cc-quantity{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px}.cc-quantity small{font-size:10px;color:var(--app-muted)}.cc-run-list{display:grid;gap:13px}.cc-run-card{padding:16px}.cc-run-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.cc-run-header h3{margin:3px 0;font-size:17px;font-weight:800}.cc-status{padding:6px 9px;border-radius:20px;font-size:10px;font-weight:800;white-space:nowrap}.cc-status.is-open{background:#fff2d7;color:#895a08}.cc-status.is-closed{background:#e6f4eb;color:#217342}.cc-totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:13px 0}.cc-totals>div{display:grid;gap:3px;padding:10px;background:color-mix(in srgb,var(--app-text) 4%,var(--app-surface));border-radius:6px}.cc-totals span{color:var(--app-muted);font-size:10px}.cc-totals strong{font-size:14px;overflow-wrap:anywhere}.cc-table{margin:0}.cc-table th{color:var(--app-muted);font-size:10px;text-transform:uppercase}.cc-table td{font-size:12px}.cc-settlement,.cc-history{margin-top:12px;padding-top:11px;border-top:1px solid var(--app-border)}.cc-settlement summary,.cc-history summary{color:var(--app-primary);font-size:12px;font-weight:800;cursor:pointer}.cc-settlement-form{display:grid;gap:10px;padding-top:12px}.cc-settlement-line{display:grid;grid-template-columns:minmax(0,1fr) 125px 125px;gap:10px;align-items:center;padding:9px 10px;border:1px solid var(--app-border);border-radius:7px}.cc-settlement-line>div{display:grid;gap:4px;min-width:0}.cc-settlement-line>div strong{font-size:12px}.cc-settlement-line>div small{color:var(--app-muted);font-size:10px}.cc-settlement-line label{display:grid;gap:3px;margin:0;font-size:10px;font-weight:750}.cc-settlement-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cc-buttons{display:flex;flex-wrap:wrap;gap:8px}.cc-history ul{display:grid;gap:8px;margin:10px 0 0;padding:0;list-style:none}.cc-history li{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;background:color-mix(in srgb,var(--app-text) 4%,var(--app-surface));font-size:11px}.cc-history li span{color:var(--app-muted);text-align:right}.cc-empty,.cc-empty-inline{padding:23px;color:var(--app-muted);text-align:center}.cc-empty .material-icons{font-size:30px;color:var(--app-primary)}.cc-empty strong{display:block;color:var(--app-text)}.cc-empty p{margin:4px 0 0;font-size:12px}.cc-pagination{margin-top:14px}
 .cc-courier-picker{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-width:620px;padding:14px;border:1px solid var(--app-border);border-radius:9px;background:color-mix(in srgb,var(--app-text) 2%,var(--app-surface))}.cc-courier-picker select,.cc-courier-search{height:44px;min-width:0;padding:10px 12px;border:1px solid var(--app-border);border-radius:7px;background:var(--app-surface);color:var(--app-text);font:inherit}.cc-courier-picker select:focus,.cc-courier-search:focus,.cc-product-search:focus,.cc-quantity input:focus{outline:2px solid color-mix(in srgb,var(--app-primary) 28%,transparent);outline-offset:1px;border-color:var(--app-primary)}.cc-courier-result{color:var(--app-muted);font-size:11px}.cc-product-picker-head>div{display:grid;gap:3px}.cc-product-picker-head>div small{color:var(--app-muted);font-size:11px}.cc-product-row{grid-template-columns:minmax(0,1fr) auto 148px;gap:14px;padding:12px 14px}.cc-product-row[hidden]{display:none}.cc-product-info{display:grid;gap:4px;min-width:0}.cc-product-info strong{font-size:13px;line-height:1.35}.cc-product-meta{color:var(--app-muted);font-size:11px}.cc-stock-badge{padding:6px 9px;border-radius:20px;background:color-mix(in srgb,#2d8a58 10%,var(--app-surface));color:#287149;font-size:10px;font-weight:750;white-space:nowrap}.cc-quantity{display:grid;grid-template-columns:34px minmax(45px,1fr) 34px;align-items:center;gap:5px;padding:4px;border:1px solid var(--app-border);border-radius:8px;background:var(--app-surface)}.cc-quantity input{height:34px;padding:4px;border:0;border-radius:4px;text-align:center;font-size:15px;font-weight:800;appearance:textfield}.cc-quantity input::-webkit-inner-spin-button,.cc-quantity input::-webkit-outer-spin-button{margin:0;appearance:none}.cc-quantity-step{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:6px;background:color-mix(in srgb,var(--app-primary) 8%,var(--app-surface));color:var(--app-primary);font-size:20px;font-weight:700;line-height:1;cursor:pointer}.cc-quantity-step:hover{background:var(--app-primary);color:#fff}.cc-quantity-step:focus-visible{outline:2px solid var(--app-primary);outline-offset:2px}.cc-product-pagination{display:flex;align-items:center;justify-content:center;gap:12px;padding:9px;border-top:1px solid var(--app-border)}.cc-page-status{min-width:150px;color:var(--app-muted);font-size:11px;text-align:center}.cc-page-button{min-height:34px;padding:6px 11px;border:1px solid var(--app-border);border-radius:6px;background:var(--app-surface);color:var(--app-primary);font-size:11px;font-weight:750;cursor:pointer}.cc-page-button:hover:not(:disabled){border-color:var(--app-primary);background:color-mix(in srgb,var(--app-primary) 7%,var(--app-surface))}.cc-page-button:disabled{opacity:.45;cursor:not-allowed}.cc-picker-footer{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-top:1px solid var(--app-border);background:color-mix(in srgb,var(--app-text) 3%,var(--app-surface));color:var(--app-muted);font-size:11px}.cc-picker-footer strong{color:var(--app-primary)}.cc-no-products{margin:0;padding:18px;text-align:center;color:var(--app-muted);font-size:12px}.cc-assignment-form>button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:760px){.cc-hero{align-items:flex-start;flex-direction:column}.cc-totals{grid-template-columns:repeat(2,minmax(0,1fr))}.cc-settlement-line{grid-template-columns:minmax(0,1fr) 1fr 1fr}.cc-settlement-line>div{grid-column:1/-1}.cc-settlement-actions{grid-template-columns:1fr}}

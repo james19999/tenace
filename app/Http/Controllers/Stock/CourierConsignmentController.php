@@ -28,6 +28,27 @@ class CourierConsignmentController extends Controller
         if ($isCourier) $query->where('courier_user_id', $actor->id);
         elseif ($shop) $query->where('shop_location_id', $shop->id);
         else $query->whereRaw('1 = 0');
+
+        $tabs = $isCourier || ! $shop ? ['en-cours', 'historique'] : ['en-cours', 'consigner', 'historique'];
+        $tab = in_array($request->query('vue'), $tabs, true) ? $request->query('vue') : 'en-cours';
+        if ($errors = $request->session()->get('errors')) {
+            if ($errors->hasAny(['courier_id', 'lines', 'lines.*', 'notes']) && in_array('consigner', $tabs, true)) $tab = 'consigner';
+        }
+
+        // Summary figures always cover every open run, whatever the tab or page.
+        $openRuns = (clone $query)->where('status', 'open')->get();
+        $openRuns->each(fn (CourierConsignmentRun $run) => $run->setAttribute('cash_expected', $service->expectedCash($run)));
+        $stats = [
+            'open' => $openRuns->count(),
+            'stale' => $openRuns->filter(fn ($run) => $run->run_date->lt(today()))->count(),
+            'couriers_today' => $openRuns->filter(fn ($run) => $run->run_date->isToday())->pluck('courier_user_id')->unique()->count(),
+            'units_out' => (float) $openRuns->sum(fn ($run) => $run->lines->sum(fn ($line) => max(0, (float) $line->quantity_assigned - (float) $line->quantity_sold - (float) $line->quantity_returned))),
+            'cash_due' => (int) $openRuns->sum(fn ($run) => max(0, (int) $run->cash_expected - (int) $run->cash_received)),
+            'closed' => (clone $query)->where('status', 'closed')->count(),
+        ];
+
+        if ($tab === 'historique') $query->where('status', 'closed');
+        else $query->where('status', 'open');
         $totalRunCount = (clone $query)->count();
         $runs = (clone $query)->setEagerLoads([])->reorder()->select('courier_user_id')->distinct()->orderBy('courier_user_id')
             ->paginate(10, ['courier_user_id'], 'courier_page')->withQueryString();
@@ -52,7 +73,7 @@ class CourierConsignmentController extends Controller
                 })->filter(fn (Product $product) => $product->shop_quantity > 0)->values();
         }
 
-        return view('stocks.courier-consignments.index', compact('actor', 'isCourier', 'shop', 'runs', 'totalRunCount', 'couriers', 'products'));
+        return view('stocks.courier-consignments.index', compact('actor', 'isCourier', 'shop', 'runs', 'totalRunCount', 'couriers', 'products', 'tabs', 'tab', 'stats'));
     }
 
     public function assign(Request $request, CourierConsignmentService $service, StockModuleSettingsService $settings): RedirectResponse
@@ -81,7 +102,7 @@ class CourierConsignmentController extends Controller
             if ($data['notes'] ?? null) $run->update(['notes' => trim(($run->notes ? $run->notes."\n" : '').$data['notes'])]);
             return $run;
         });
-        return redirect()->route('courier-consignments.index')->with('success', 'Produits consignés au livreur. Référence : '.$run->reference);
+        return redirect()->route('courier-consignments.index', ['vue' => 'en-cours'])->with('success', 'Produits consignés au livreur. Référence : '.$run->reference);
     }
 
     public function settle(Request $request, CourierConsignmentRun $run, CourierConsignmentService $service, FinanceCashLedgerService $cashLedger, StockModuleSettingsService $settings): RedirectResponse
