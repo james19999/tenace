@@ -1,5 +1,5 @@
 @php($locationConsentSaved = (int) auth()->user()->courier_location_sharing_consent_version === 2 && auth()->user()->courier_location_sharing_enabled_at)
-<section class="courier-location-sharing" data-location-share
+<section class="courier-location-sharing" data-location-share @if(request()->routeIs('show-deliveries')) hidden @endif
          data-update-url="{{ route('courier.location.update') }}"
          data-consent-url="{{ route('courier.location.consent') }}"
          data-delete-url="{{ route('courier.location.forget') }}"
@@ -16,6 +16,7 @@
     </div>
 </section>
 <style>
+    .courier-location-sharing[hidden]{display:none!important}
     .courier-location-sharing{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 18px;padding:14px 16px;border:1px solid #e5d4d4;border-left:4px solid #851b1b;background:#fff;border-radius:10px}
     .courier-location-sharing strong{display:block;color:#292d38;font-size:14px;font-weight:800}
     .courier-location-sharing p{margin:4px 0;color:#747b89;font-size:12px;line-height:1.5}

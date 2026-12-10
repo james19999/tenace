@@ -631,7 +631,7 @@ class OrderController extends Controller
                 DB::raw('DAYNAME(orders.delivered_at) as day'), // Jour de la livraison
                 DB::raw('COUNT(orders.id) as delivered_count') // Nombre de commandes livrées par jour
             )
-            ->where('users.user_type', '=', 'LVS') // Filtrer les utilisateurs de type LVS
+            ->where('users.user_type', '=', 'LVS')->where('users.active', true) // Filtrer les utilisateurs de type LVS
             ->where('orders.status', '=', 'delivered')
             ->whereBetween('orders.delivered_at', [$startOfWeek, $endOfWeek])  // Filtrer les commandes livrées
             ->groupBy('users.id', 'users.name', 'day'); // Grouper par utilisateur et jour
@@ -657,7 +657,7 @@ class OrderController extends Controller
                 'users.name',
                 DB::raw('COUNT(orders.id) as total_deliveries') // Total des livraisons par utilisateur
             )
-            ->where('users.user_type', '=', 'LVS') // Filtrer les utilisateurs de type LVS
+            ->where('users.user_type', '=', 'LVS')->where('users.active', true) // Filtrer les utilisateurs de type LVS
             ->where('orders.status', '=', 'delivered') // Filtrer les commandes livrées
             ->whereBetween('orders.delivered_at', [$startOfWeek, $endOfWeek]) // Filtrer les commandes de la semaine en cours
             ->groupBy('users.id', 'users.name') // Grouper par utilisateur
@@ -701,7 +701,15 @@ class OrderController extends Controller
     {
         $countryCode = $this->deliveryRankingCountryCode();
         if ($countryCode !== null) {
-            $query->where('users.country_code', $countryCode);
+            // Couriers created before countries existed have no country code:
+            // they belong to the default operating country.
+            $defaultCountry = strtoupper((string) config('services.fedapay.country_code', 'TG'));
+            $query->where(function ($scope) use ($countryCode, $defaultCountry) {
+                $scope->where('users.country_code', $countryCode);
+                if ($countryCode === $defaultCountry) {
+                    $scope->orWhereNull('users.country_code')->orWhere('users.country_code', '');
+                }
+            });
         }
     }
 
@@ -743,7 +751,87 @@ class OrderController extends Controller
         $canSelectDeliveryCountry = in_array(auth()->user()?->user_type, ['ADMINUSER', 'MNG'], true);
         $countryOptions = WestAfricaShippingCatalog::countries();
 
-        return view('orders.deliveries', compact('formatted', 'selectedCountry', 'canSelectDeliveryCountry', 'countryOptions'));
+        $currentYear = (int) now()->year;
+        $yearOptions = range($currentYear, 2025);
+        $canSelectYear = auth()->user()?->user_type !== User::ROLE_LIVREUR;
+        $selectedYear = $canSelectYear ? (int) request()->query('year', $currentYear) : $currentYear;
+        if (! in_array($selectedYear, $yearOptions, true)) {
+            $selectedYear = $currentYear;
+        }
+        $annualRanking = $this->annualCourierRanking($selectedYear);
+        $viewerId = (int) auth()->id();
+
+        // Full ranking table: 10 couriers per page. A courier opening the page
+        // without choosing a page lands directly on the page showing their rank.
+        $perPage = 10;
+        $defaultPage = 1;
+        $viewerIndex = $annualRanking->search(fn ($row) => (int) $row->id === $viewerId);
+        if ($viewerIndex !== false) {
+            $defaultPage = intdiv($viewerIndex, $perPage) + 1;
+        }
+        $lastPage = max(1, (int) ceil($annualRanking->count() / $perPage));
+        $page = min($lastPage, max(1, (int) request()->query('rang_page', $defaultPage)));
+        $rankingPage = new \Illuminate\Pagination\LengthAwarePaginator(
+            $annualRanking->forPage($page, $perPage)->values(),
+            $annualRanking->count(),
+            $perPage,
+            $page,
+            ['path' => request()->url(), 'pageName' => 'rang_page']
+        );
+        $rankingPage->withQueryString()->fragment('classement-complet');
+
+        return view('orders.deliveries', compact(
+            'formatted', 'selectedCountry', 'canSelectDeliveryCountry', 'countryOptions',
+            'yearOptions', 'selectedYear', 'canSelectYear', 'annualRanking', 'rankingPage', 'viewerId'
+        ));
+    }
+
+    /**
+     * Annual ranking of active couriers. Order: delivered orders, then
+     * delivered units, then active days.
+     */
+    private function annualCourierRanking(int $year)
+    {
+        $units = DB::table('order_items')->select('order_id', DB::raw('SUM(quantity) as units'))->groupBy('order_id');
+
+        $query = DB::table('orders')
+            ->join('users', function ($join) {
+                $join->whereRaw('orders.user_id = CAST(users.id AS CHAR)');
+            })
+            ->leftJoinSub($units, 'item_units', 'item_units.order_id', '=', 'orders.id')
+            ->select(
+                'users.id',
+                'users.name',
+                'users.active',
+                DB::raw('COUNT(orders.id) as total_deliveries'),
+                DB::raw('COALESCE(SUM(item_units.units), 0) as total_units'),
+                DB::raw('COUNT(DISTINCT DATE(orders.delivered_at)) as active_days'),
+                DB::raw('MAX(orders.delivered_at) as last_delivery_at')
+            )
+            ->where('users.user_type', User::ROLE_LIVREUR)
+            ->where('users.active', true)
+            ->where('orders.status', 'delivered')
+            ->whereNotNull('orders.delivered_at')
+            ->whereBetween('orders.delivered_at', [
+                Carbon::create($year, 1, 1)->startOfDay(),
+                Carbon::create($year, 12, 31)->endOfDay(),
+            ])
+            ->groupBy('users.id', 'users.name', 'users.active')
+            ->orderByDesc('total_deliveries')
+            ->orderByDesc('total_units')
+            ->orderByDesc('active_days');
+
+        $this->scopeDeliveryRankingToCountry($query);
+
+        return $query->get()->values()->map(function ($row, $index) {
+            $row->rank = $index + 1;
+            $row->total_deliveries = (int) $row->total_deliveries;
+            $row->total_units = (int) $row->total_units;
+            $row->active_days = (int) $row->active_days;
+            $row->average_per_day = $row->active_days > 0 ? round($row->total_deliveries / $row->active_days, 1) : 0;
+
+            return $row;
+        })->values();
     }
 
     public function OrderFilter()
@@ -777,10 +865,10 @@ class OrderController extends Controller
 
     public function ranking(Request $request)
     {
-        $year = $request->year ?? now()->year;
-
-        $ranking = $this->annualRanking($year);
-
-        return view('orders.ranking', compact('ranking', 'year'));
+        // The annual ranking now lives on the redesigned courier ranking page.
+        return redirect()->route('show-deliveries', array_filter([
+            'year' => $request->query('year'),
+            'country_code' => $request->query('country_code'),
+        ]));
     }
 }

@@ -111,7 +111,7 @@ Route::post('/store/pathner',[DashboarController::class,'store_pathner'])->name(
 
 
 Route::middleware(['auth'])->group(function () {
-    Route::middleware('role:ADMINUSER,MNG,SCR,VDS,CSA,CALLCENTER,COMPTABLE,RCM,GRO,INFO,INFOGRAPHISTE,VIDEASTE')->prefix('boite-mystere')->name('employee-mystery-box.')->group(function () {
+    Route::middleware('role:ADMINUSER,MNG,SCR,VDS,CSA,CALLCENTER,COMPTABLE,RCM,GRO,INFO,INFOGRAPHISTE,VIDEASTE,LVS')->prefix('boite-mystere')->name('employee-mystery-box.')->group(function () {
         Route::get('/', [\App\Http\Controllers\EmployeeMysteryBoxController::class, 'index'])->name('index');
         Route::post('/ouvrir', [\App\Http\Controllers\EmployeeMysteryBoxController::class, 'open'])->middleware('throttle:5,1')->name('open');
     });

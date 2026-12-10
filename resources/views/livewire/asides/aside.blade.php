@@ -331,16 +331,17 @@
                     </a>
                 </li>
                 <li>
-                    <a href="#adminCouriersCollapse" class="{{ $active('livreurs.*', 'courier-consignments.*', 'courier-bonuses.*', 'courier-live-map.*') }}" data-toggle="collapse" aria-expanded="{{ request()->routeIs('livreurs.*', 'courier-consignments.*', 'courier-bonuses.*', 'courier-live-map.*') ? 'true' : 'false' }}">
+                    <a href="#adminCouriersCollapse" class="{{ $active('livreurs.*', 'courier-consignments.*', 'courier-bonuses.*', 'courier-live-map.*', 'show-deliveries', 'ranking') }}" data-toggle="collapse" aria-expanded="{{ request()->routeIs('livreurs.*', 'courier-consignments.*', 'courier-bonuses.*', 'courier-live-map.*') ? 'true' : 'false' }}">
                         <span class="caret material-icons">arrow_right</span>
                         <span class="icon material-icons">directions_bike</span>
                         <span class="text">Livreurs</span>
                     </a>
-                    <ul class="collapse {{ $active('livreurs.*', 'courier-consignments.*', 'courier-bonuses.*', 'courier-live-map.*') ? 'show' : '' }}" id="adminCouriersCollapse">
+                    <ul class="collapse {{ $active('livreurs.*', 'courier-consignments.*', 'courier-bonuses.*', 'courier-live-map.*', 'show-deliveries', 'ranking') ? 'show' : '' }}" id="adminCouriersCollapse">
                         <li><a href="{{ route('livreurs.index') }}" class="{{ $active('livreurs.*') }}"><span class="icon material-icons">remove</span><span class="text">Liste des livreurs</span></a></li>
                         <li><a href="{{ route('courier-consignments.index') }}" class="{{ $active('courier-consignments.*') }}"><span class="icon material-icons">remove</span><span class="text">Consignation</span></a></li>
                         <li><a href="{{ route('courier-bonuses.index') }}" class="{{ $active('courier-bonuses.*') }}"><span class="icon material-icons">remove</span><span class="text">Primes des livreurs</span></a></li>
                         <li><a href="{{ route('courier-live-map.index') }}" class="{{ $active('courier-live-map.*') }}"><span class="icon material-icons">remove</span><span class="text">Livreurs en temps réel</span></a></li>
+                        <li><a href="{{ route('show-deliveries') }}" class="{{ $active('show-deliveries', 'ranking') }}"><span class="icon material-icons">remove</span><span class="text">Classement des livreurs</span></a></li>
                     </ul>
                 </li>
 
@@ -385,12 +386,6 @@
                         <span class="icon material-icons">archive
                         </span>
                         <span class="text">Archive</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="{{ route('show-deliveries') }}" class="{{ $active('show-deliveries') }}">
-                        <span class="icon material-icons">grade</span>
-                        <span class="text">Classement</span>
                     </a>
                 </li>
                 <li>
@@ -582,16 +577,17 @@
                 </li>
             @elseif (Auth::user()->user_type == 'MNG')
                 <li>
-                    <a href="#mngCouriersCollapse" class="{{ $active('livreurs.*', 'courier-consignments.*', 'courier-bonuses.*', 'courier-live-map.*') }}" data-toggle="collapse" aria-expanded="{{ request()->routeIs('livreurs.*', 'courier-consignments.*', 'courier-bonuses.*', 'courier-live-map.*') ? 'true' : 'false' }}">
+                    <a href="#mngCouriersCollapse" class="{{ $active('livreurs.*', 'courier-consignments.*', 'courier-bonuses.*', 'courier-live-map.*', 'show-deliveries', 'ranking') }}" data-toggle="collapse" aria-expanded="{{ request()->routeIs('livreurs.*', 'courier-consignments.*', 'courier-bonuses.*', 'courier-live-map.*') ? 'true' : 'false' }}">
                         <span class="caret material-icons">arrow_right</span>
                         <span class="icon material-icons">directions_bike</span>
                         <span class="text">Livreurs</span>
                     </a>
-                    <ul class="collapse {{ $active('livreurs.*', 'courier-consignments.*', 'courier-bonuses.*', 'courier-live-map.*') ? 'show' : '' }}" id="mngCouriersCollapse">
+                    <ul class="collapse {{ $active('livreurs.*', 'courier-consignments.*', 'courier-bonuses.*', 'courier-live-map.*', 'show-deliveries', 'ranking') ? 'show' : '' }}" id="mngCouriersCollapse">
                         <li><a href="{{ route('livreurs.index') }}" class="{{ $active('livreurs.*') }}"><span class="icon material-icons">remove</span><span class="text">Liste des livreurs</span></a></li>
                         <li><a href="{{ route('courier-consignments.index') }}" class="{{ $active('courier-consignments.*') }}"><span class="icon material-icons">remove</span><span class="text">Consignation</span></a></li>
                         <li><a href="{{ route('courier-bonuses.index') }}" class="{{ $active('courier-bonuses.*') }}"><span class="icon material-icons">remove</span><span class="text">Primes des livreurs</span></a></li>
                         <li><a href="{{ route('courier-live-map.index') }}" class="{{ $active('courier-live-map.*') }}"><span class="icon material-icons">remove</span><span class="text">Livreurs en temps réel</span></a></li>
+                        <li><a href="{{ route('show-deliveries') }}" class="{{ $active('show-deliveries', 'ranking') }}"><span class="icon material-icons">remove</span><span class="text">Classement des livreurs</span></a></li>
                     </ul>
                 </li>
                 <li>
@@ -771,14 +767,15 @@
                 </li>
             @elseif (Auth::user()->user_type == 'SCR')
                 <li>
-                    <a href="#scrCouriersCollapse" class="{{ $active('courier-consignments.*', 'courier-live-map.*') }}" data-toggle="collapse" aria-expanded="{{ request()->routeIs('courier-consignments.*', 'courier-live-map.*') ? 'true' : 'false' }}">
+                    <a href="#scrCouriersCollapse" class="{{ $active('courier-consignments.*', 'courier-live-map.*', 'show-deliveries', 'ranking') }}" data-toggle="collapse" aria-expanded="{{ request()->routeIs('courier-consignments.*', 'courier-live-map.*') ? 'true' : 'false' }}">
                         <span class="caret material-icons">arrow_right</span>
                         <span class="icon material-icons">directions_bike</span>
                         <span class="text">Livreurs</span>
                     </a>
-                    <ul class="collapse {{ $active('courier-consignments.*', 'courier-live-map.*') ? 'show' : '' }}" id="scrCouriersCollapse">
+                    <ul class="collapse {{ $active('courier-consignments.*', 'courier-live-map.*', 'show-deliveries', 'ranking') ? 'show' : '' }}" id="scrCouriersCollapse">
                         <li><a href="{{ route('courier-consignments.index') }}" class="{{ $active('courier-consignments.*') }}"><span class="icon material-icons">remove</span><span class="text">Consignation</span></a></li>
                         <li><a href="{{ route('courier-live-map.index') }}" class="{{ $active('courier-live-map.*') }}"><span class="icon material-icons">remove</span><span class="text">Livreurs en temps réel</span></a></li>
+                        <li><a href="{{ route('show-deliveries') }}" class="{{ $active('show-deliveries', 'ranking') }}"><span class="icon material-icons">remove</span><span class="text">Classement des livreurs</span></a></li>
                     </ul>
                 </li>
                 <li><a href="{{ route('dg-appointments.index') }}" class="{{ $active('dg-appointments.*') }}"><span class="icon material-icons">event</span><span class="text">Rendez-vous DG</span></a></li>
@@ -846,12 +843,6 @@
                             </a>
                         </li>
                     </ul>
-                </li>
-                <li>
-                    <a href="{{ route('ranking') }}" class="{{ $active('ranking') }}">
-                        <span class="icon material-icons">grade</span>
-                        <span class="text">Classement</span>
-                    </a>
                 </li>
                 <li>
                     <a href="{{ route('service-cases.index') }}" class="{{ $active('service-cases.index') }}">

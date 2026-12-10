@@ -7,7 +7,7 @@
     @if($errors->any())<div class="alert alert-danger"><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
     <header class="ess-heading"><div><span>MON ESPACE PERSONNEL</span><h1>{{ $activePage === 'purchases' ? 'Achats de matériel' : 'Bonjour '.$employee->name }}</h1><p>{{ $activePage === 'purchases' ? 'Envoie les besoins d’achat au DG, puis joins les reçus après avoir reçu les fonds.' : 'Ton salaire, tes demandes et tes remboursements réunis au même endroit.' }}</p></div><div class="ess-heading-actions"><small><span class="material-icons" aria-hidden="true">storefront</span>{{ $employeeShopLocation?->name ?? 'Boutique non renseignée' }}</small>@if($activePage === 'payroll')<a class="ess-primary-link" href="#ess-new-advance"><span class="material-icons" aria-hidden="true">add</span>Faire une demande</a>@endif</div></header>
 
-    @if($activePage === 'payroll' && $employee->user_type !== \App\Models\User::ROLE_LIVREUR)
+    @if($activePage === 'payroll')
         <a class="ess-mystery-teaser" href="{{ route('employee-mystery-box.index') }}">
             <span class="ess-mystery-stars" aria-hidden="true"></span>
             <span class="ess-mystery-gift" aria-hidden="true">
