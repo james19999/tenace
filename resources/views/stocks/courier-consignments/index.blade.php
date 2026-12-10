@@ -172,7 +172,7 @@
                                 </div>
                                 <section class="cc-run-products">
                                     <div class="cc-run-subheading"><h4>Détail des produits</h4><span>{{ $run->lines->count() }} produit(s) · ventes {{ $money($soldValue) }} F</span></div>
-                                    <div class="table-responsive"><table class="table cc-table"><thead><tr><th>Produit</th><th>Confié</th><th>Vendu</th><th>Rendu</th><th>En main</th><th>Prix</th></tr></thead><tbody>@foreach($run->lines as $line)@php($lineLeft = max(0, (float)$line->quantity_assigned - (float)$line->quantity_sold - (float)$line->quantity_returned))<tr><td><strong>{{ $line->product->name }}</strong></td><td>{{ $qty($line->quantity_assigned) }}</td><td>{{ $qty($line->quantity_sold) }}</td><td>{{ $qty($line->quantity_returned) }}</td><td class="{{ $lineLeft > 0 ? 'cc-left' : 'cc-left-zero' }}">{{ $qty($lineLeft) }}</td><td>{{ $money($line->unit_price) }} F</td></tr>@endforeach</tbody></table></div>
+                                    <div class="table-responsive"><table class="table cc-table cc-lines-table"><thead><tr><th>Produit</th><th>Confié</th><th>Vendu</th><th>Rendu</th><th>En main</th><th>Prix</th></tr></thead><tbody>@foreach($run->lines as $line)@php($lineLeft = max(0, (float)$line->quantity_assigned - (float)$line->quantity_sold - (float)$line->quantity_returned))<tr><td data-label="Produit" class="cc-td-name"><strong>{{ $line->product->name }}</strong></td><td data-label="Confié">{{ $qty($line->quantity_assigned) }}</td><td data-label="Vendu">{{ $qty($line->quantity_sold) }}</td><td data-label="Rendu">{{ $qty($line->quantity_returned) }}</td><td data-label="En main" class="{{ $lineLeft > 0 ? 'cc-left' : 'cc-left-zero' }}">{{ $qty($lineLeft) }}</td><td data-label="Prix" class="cc-td-price">{{ $money($line->unit_price) }} F</td></tr>@endforeach</tbody></table></div>
                                 </section>
                                 @if($isCourier)
                                     <div class="cc-courier-auto-note"><span class="material-icons" aria-hidden="true">sync</span><div><strong>Ventes mises à jour automatiquement</strong><p>Les quantités vendues et les espèces encaissées se mettent à jour à chaque livraison validée. Le responsable boutique vérifiera le stock rendu et confirmera la remise d’argent.</p></div></div>
@@ -474,5 +474,48 @@ document.querySelectorAll('.cc-group-search').forEach(function (search) {
 @media(max-width:760px){.cc-courier-auto-note{margin-right:12px;margin-left:12px}}
 .cc-courier-group{overflow:hidden;border:1px solid var(--app-border);border-radius:10px;background:var(--app-surface);box-shadow:0 3px 12px rgba(20,30,45,.035)}.cc-courier-group-head{display:grid;grid-template-columns:42px minmax(0,1fr) auto 20px;align-items:center;gap:12px;padding:14px 16px;list-style:none;cursor:pointer}.cc-courier-group-head::-webkit-details-marker{display:none}.cc-courier-group[open]>.cc-courier-group-head{border-bottom:1px solid var(--app-border);background:color-mix(in srgb,var(--app-text) 2%,var(--app-surface))}.cc-courier-group-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--app-primary) 9%,var(--app-surface));color:var(--app-primary);font-size:21px}.cc-courier-group-name{display:grid;gap:4px;min-width:0}.cc-courier-group-name strong{font-size:15px;overflow-wrap:anywhere}.cc-courier-group-name small,.cc-courier-group-balance small{color:var(--app-muted);font-size:10px}.cc-courier-group-balance{display:grid;gap:3px;text-align:right}.cc-courier-group-balance strong{color:var(--app-primary);font-size:14px;white-space:nowrap}.cc-courier-group-chevron{color:var(--app-muted);transition:transform .18s ease}.cc-courier-group[open] .cc-courier-group-chevron{transform:rotate(180deg)}.cc-courier-runs{display:grid;gap:12px;padding:12px}.cc-courier-runs .cc-run-card{border-radius:8px;box-shadow:none}
 @media(max-width:520px){.cc-courier-group-head{grid-template-columns:34px minmax(0,1fr) 18px;gap:9px;padding:11px}.cc-courier-group-icon{width:34px;height:34px;font-size:18px}.cc-courier-group-name strong{font-size:13px}.cc-courier-group-name small{font-size:9px}.cc-courier-group-balance{grid-column:2;grid-row:2;display:flex;align-items:center;gap:6px;text-align:left}.cc-courier-group-balance strong{font-size:12px}.cc-courier-group-chevron{grid-column:3;grid-row:1}.cc-courier-runs{gap:9px;padding:8px}}
+@media(max-width:640px){
+.cc-stats{grid-template-columns:1fr 1fr;gap:8px}
+.cc-stats article{gap:8px;padding:10px}
+.cc-stats .material-icons{width:32px;height:32px;font-size:18px}
+.cc-stats small{font-size:10px;line-height:1.2}
+.cc-stats strong{font-size:16px}
+.cc-stale-alert{padding:11px 12px}
+.cc-tabs{display:grid;grid-template-columns:repeat({{ count($tabs) }},minmax(0,1fr));gap:4px;padding:4px}
+.cc-tab{flex-direction:column;gap:2px;padding:8px 4px;font-size:11px;text-align:center;line-height:1.2}
+.cc-tab .material-icons{font-size:20px}
+.cc-tab b{font-size:10px}
+.cc-panel{padding:12px}
+.cc-section-heading{flex-direction:column;gap:6px}
+.cc-group-search{max-width:none}
+.cc-courier-runs{padding:6px}
+.cc-run-header{display:grid!important;grid-template-columns:1fr;gap:8px}
+.cc-run-header .cc-status{justify-self:start;max-width:none!important;white-space:nowrap!important}
+.cc-run-products .table-responsive{overflow:visible}
+.cc-lines-table thead{display:none}
+.cc-lines-table,.cc-lines-table tbody{display:block}
+.cc-lines-table tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 8px;margin-bottom:8px;padding:10px;border:1px solid var(--app-border);border-radius:8px}
+.cc-lines-table td{display:block;padding:0!important;border:0!important;font-size:13px;text-align:left}
+.cc-lines-table td:before{content:attr(data-label);display:block;color:var(--app-muted);font-size:10px;font-weight:600}
+.cc-lines-table td.cc-td-name{grid-column:1/-1;font-size:14px}
+.cc-lines-table td.cc-td-name:before,.cc-lines-table td.cc-td-price:before{display:none}
+.cc-lines-table td.cc-td-price{grid-column:1/-1;color:var(--app-muted);font-size:11px}
+.cc-settlement-line{display:grid!important;grid-template-columns:1fr!important;gap:8px}
+.cc-settlement-line label{display:grid;gap:4px;width:100%}
+.cc-settlement-line input{width:100%!important;max-width:none!important}
+.cc-buttons{display:grid!important;grid-template-columns:1fr;gap:8px}
+.cc-buttons .btn{width:100%}
+.cc-closed-row{gap:8px 10px;padding:10px}
+.cc-closed-row dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cc-closed-row .btn{width:100%}
+.cc-courier-group-head{padding:10px!important}
+.cc-assignment-form .cc-step{padding:12px}
+.cc-step-head h3{font-size:15px}
+.cc-assignment-form .cc-product-row{padding:10px;gap:8px}
+.cc-assignment-form .cc-quantity{grid-template-columns:40px minmax(0,1fr) 40px;width:100%}
+.cc-assignment-form .cc-quantity-step{width:40px;height:40px}
+.cc-assignment-form .cc-product-pagination{flex-wrap:wrap;justify-content:center}
+.cc-assignment-form .cc-page-status{order:-1;flex:1 1 100%;text-align:center}
+}
 </style>
 @endsection

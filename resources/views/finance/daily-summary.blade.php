@@ -119,7 +119,7 @@
 </main>
 
 <style>
-.dds-page{display:grid;gap:18px;max-width:1240px;margin:0 auto;padding:clamp(12px,2.5vw,28px);color:var(--app-text,#282f3e)}
+.dds-page{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:18px;max-width:1240px;margin:0 auto;padding:clamp(12px,2.5vw,28px);color:var(--app-text,#282f3e)}
 .dds-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;padding:24px 26px;border-radius:18px;background:linear-gradient(120deg,#5a1816,#8c1d1b 60%,#a8322c);color:#fff;box-shadow:0 16px 40px #5a181630}
 .dds-hero a{display:inline-flex;align-items:center;gap:5px;color:#ffffffc0;font-size:12px;font-weight:700;text-decoration:none}
 .dds-hero a .material-icons{font-size:16px}

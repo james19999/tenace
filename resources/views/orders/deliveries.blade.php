@@ -130,13 +130,13 @@
                     <tbody>
                         @foreach ($rankingPage as $row)
                             <tr class="{{ (int) $row->id === $viewerId ? 'is-me' : '' }}">
-                                <td><span class="rk-rank {{ $medals[$row->rank]['class'] ?? '' }}">{{ $row->rank }}</span></td>
-                                <td><strong>{{ $row->name }}</strong></td>
-                                <td class="rk-bar-cell"><strong>{{ $fmt($row->total_deliveries) }}</strong><span class="rk-bar"><i style="width: {{ round($row->total_deliveries / $leaderDeliveries * 100, 1) }}%"></i></span></td>
-                                <td>{{ $fmt($row->total_units) }}</td>
-                                <td>{{ $row->active_days }}</td>
-                                <td>{{ number_format($row->average_per_day, 1, ',', ' ') }}</td>
-                                <td>{{ $row->last_delivery_at ? \Carbon\Carbon::parse($row->last_delivery_at)->format('d/m/Y') : '—' }}</td>
+                                <td data-label="Rang"><span class="rk-rank {{ $medals[$row->rank]['class'] ?? '' }}">{{ $row->rank }}</span></td>
+                                <td data-label="Livreur" class="rk-name-cell"><strong>{{ $row->name }}</strong></td>
+                                <td data-label="Commandes livrées" class="rk-bar-cell"><strong>{{ $fmt($row->total_deliveries) }}</strong><span class="rk-bar"><i style="width: {{ round($row->total_deliveries / $leaderDeliveries * 100, 1) }}%"></i></span></td>
+                                <td data-label="Articles">{{ $fmt($row->total_units) }}</td>
+                                <td data-label="Jours actifs">{{ $row->active_days }}</td>
+                                <td data-label="Moyenne / jour">{{ number_format($row->average_per_day, 1, ',', ' ') }}</td>
+                                <td data-label="Dernière livraison">{{ $row->last_delivery_at ? \Carbon\Carbon::parse($row->last_delivery_at)->format('d/m/Y') : '—' }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -178,7 +178,7 @@
 </div>
 
 <style>
-.rk-page{display:grid;gap:16px}
+.rk-page{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
 .rk-hero{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;padding:24px 26px;border-radius:16px;background:radial-gradient(ellipse at 10% 0,#7a1f1c 0,#3a0d0e 60%,#220708 100%);color:#fff;box-shadow:0 14px 34px #3a0d0c33}
 .rk-kicker{display:block;margin-bottom:6px;color:#f3d08a;font-size:11px;font-weight:700;letter-spacing:.14em}
 .rk-hero h1{margin:0 0 6px;color:#fff;font-size:26px;font-weight:800}
@@ -199,7 +199,7 @@
 .rk-mystery-cta .material-icons{font-size:17px}
 @keyframes rk-bounce{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-4px) rotate(-6deg)}}
 .rk-me{display:flex;align-items:center;gap:16px;padding:14px 18px;border:2px solid #c8963e;border-radius:14px;background:color-mix(in srgb,#f3d08a 14%,var(--app-surface))}
-.rk-me-rank{display:grid;place-items:center;min-width:58px;height:58px;border-radius:50%;background:#3a0d0e;color:#f3d08a;font-size:22px;font-weight:800}
+.rk-me-rank,.rk-me .rk-me-rank sup{color:#f3d08a!important}.rk-me-rank{display:flex;align-items:center;justify-content:center;flex:0 0 auto;border-radius:50%!important;line-height:1;min-width:58px;height:58px;border-radius:50%;background:#3a0d0e;color:#f3d08a;font-size:22px;font-weight:800}
 .rk-me-rank sup{font-size:11px}
 .rk-me div{display:grid;gap:2px}
 .rk-me strong{color:var(--app-text);font-size:15px}
@@ -259,5 +259,27 @@
 .rk-week-me{outline:2px solid var(--app-primary)}
 @media(max-width:900px){.rk-podium{grid-template-columns:1fr}.rk-champion{flex-direction:column;text-align:center;padding:26px 18px}.rk-champion-rays{left:50%;top:110px}.rk-champion-stats{justify-content:center}}
 @media(max-width:520px){.rk-champion-body h2{font-size:26px}.rk-champion-stats div{min-width:0;flex:1 1 40%}.rk-hero{padding:18px}.rk-hero h1{font-size:21px}.rk-mystery{flex-wrap:wrap}.rk-mystery-cta{margin-left:64px}}
+@media(max-width:640px){
+.rk-mystery{display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;padding:14px}
+.rk-mystery-cta{grid-column:1/-1;justify-content:center;margin-left:0!important}
+.rk-me{padding:12px;gap:12px}.rk-me-rank{min-width:48px;height:48px;font-size:18px}
+.rk-champion-badge{width:120px;height:120px}.rk-champion-avatar{width:96px;height:96px;font-size:34px}
+.rk-champion-stats{display:grid;grid-template-columns:1fr 1fr}.rk-champion-stats div{min-width:0}
+.rk-podium-card{padding:12px}.rk-podium-total{font-size:20px}
+.rk-table-panel .table-responsive{overflow:visible}
+.rk-table thead{display:none}
+.rk-table,.rk-table tbody{display:block}
+.rk-table tr{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;margin-bottom:10px;padding:12px;border:1px solid var(--app-border);border-radius:10px;background:var(--app-surface)}
+.rk-table td{display:block;padding:0!important;border:0!important;white-space:normal}
+.rk-table td[data-label="Rang"]{grid-row:1}
+.rk-table td.rk-name-cell{grid-row:1;font-size:15px}
+.rk-table td.rk-bar-cell{grid-column:1/-1;min-width:0}
+.rk-table td.rk-bar-cell:before{content:attr(data-label)" : ";color:var(--app-muted);font-size:11px}
+.rk-table td[data-label="Articles"],.rk-table td[data-label="Jours actifs"],.rk-table td[data-label="Moyenne / jour"],.rk-table td[data-label="Dernière livraison"]{font-size:12px}
+.rk-table td[data-label="Articles"]:before,.rk-table td[data-label="Jours actifs"]:before,.rk-table td[data-label="Moyenne / jour"]:before,.rk-table td[data-label="Dernière livraison"]:before{content:attr(data-label);display:block;color:var(--app-muted);font-size:10px;font-weight:600}
+.rk-table td[data-label="Articles"]{grid-column:1/2}.rk-table td[data-label="Jours actifs"]{grid-column:2/3}.rk-table td[data-label="Moyenne / jour"]{grid-column:3/4;text-align:right}
+.rk-table td[data-label="Dernière livraison"]{grid-column:1/-1;padding-top:6px!important;border-top:1px solid var(--app-border)!important}
+.rk-pagination{flex-direction:column;align-items:stretch}.rk-pagination .pagination{flex-wrap:wrap;justify-content:center}
+}
 </style>
 @endsection
