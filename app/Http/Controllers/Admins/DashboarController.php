@@ -53,11 +53,18 @@ class DashboarController extends Controller
         $tomorrow = $todayStart->copy()->addDay();
         $startOfWeek = Carbon::now()->startOfWeek();
         $startOfNextWeek = $startOfWeek->copy()->addWeek();
-        $totalOrdersThisWeek = Order::where('delivered_at', '>=', $startOfWeek)
+        $shopOrdersThisWeek = Order::where('delivered_at', '>=', $startOfWeek)
             ->where('delivered_at', '<', $startOfNextWeek)
             ->where('status', 'delivered')
             ->where('is_wholesale', false)
             ->sum('total');
+        $wholesaleOrdersThisWeek = Order::where('delivered_at', '>=', $startOfWeek)
+            ->where('delivered_at', '<', $startOfNextWeek)
+            ->where('status', 'delivered')
+            ->where('is_wholesale', true)
+            ->sum('subtotal');
+        $totalWholesaleOrdersThisWeek = $wholesaleOrdersThisWeek;
+        $totalOrdersThisWeek = (float) $shopOrdersThisWeek + (float) $wholesaleOrdersThisWeek;
 
         $dashboardOrders = fn () => Order::with(['costumer', 'user'])
             ->where('brouillon', 1)
@@ -172,7 +179,7 @@ class DashboarController extends Controller
             ));
 
             $chart_options_annuel = [
-                'chart_title' => 'Rapport annuel',
+                'chart_title' => 'Rapport annuel · boutiques et grossistes',
                 'report_type' => 'group_by_date',
                 'model' => 'App\Models\Orders\Order',
                 'group_by_field' => 'delivered_at',
@@ -180,7 +187,7 @@ class DashboarController extends Controller
                 'chart_type' => 'bar',
                 'aggregate_function' => 'sum',
                 'aggregate_field' => 'total',
-                'where_raw' => "status='delivered' AND is_wholesale = 0",
+                'where_raw' => "status='delivered'",
             ];
 
             $chart4 = new DashboardChart($chart_options_annuel, $this->dashboardChartData(
@@ -191,14 +198,9 @@ class DashboarController extends Controller
                 null,
                 'delivered',
                 'delivered_at',
-                false
+                null,
+                true
             ));
-
-            $totalWholesaleOrdersThisWeek = Order::where('delivered_at', '>=', $startOfWeek)
-                ->where('delivered_at', '<', $startOfWeek->copy()->addWeek())
-                ->where('status', 'delivered')
-                ->where('is_wholesale', true)
-                ->sum('subtotal');
 
             $anneeEnCours = now()->startOfYear();
             $debutAnneeProchaine = $anneeEnCours->copy()->addYear();
@@ -214,6 +216,7 @@ class DashboarController extends Controller
                 ->where('status', 'delivered')
                 ->where('is_wholesale', true)
                 ->sum('subtotal');
+            $totalChiffreAffairesAnnuel = (float) $totalCommandes + (float) $totalWholesaleCommandes;
 
         } else {
             $chart1 = null;
@@ -224,9 +227,9 @@ class DashboarController extends Controller
             $expensesPaidThisYear = 0;
             $expensesAwaitingDecision = 0;
             $supplierInvoicesDue = 0;
-            $totalWholesaleOrdersThisWeek = 0;
             $totalCommandes = 0;
             $totalWholesaleCommandes = 0;
+            $totalChiffreAffairesAnnuel = 0;
         }
 
         $createdTodaySql = '(created_at >= ? AND created_at < ?)';
@@ -267,6 +270,7 @@ class DashboarController extends Controller
             ->where('delivered_at', '>=', $todayStart)
             ->where('delivered_at', '<', $tomorrow)
             ->sum('subtotal');
+        $totalDeliveredTodayAmount = (float) $deliveredTodayMetrics->delivered_amount + (float) $wholesaleDeliveredTodayAmount;
 
         $Ordered = (int) $todayOrderMetrics->ordered_count;
         $Orderdelivered = (int) $deliveredTodayMetrics->delivered_count;
@@ -288,7 +292,7 @@ class DashboarController extends Controller
 
         return view('dashboard.dashboard', compact(
             'rupture',
-            'totalCommandes', 'expensive', 'totalOrdersThisWeek', 'chart1',
+            'totalCommandes', 'totalChiffreAffairesAnnuel', 'totalDeliveredTodayAmount', 'expensive', 'totalOrdersThisWeek', 'chart1',
             'chart2', 'chart3', 'chart4', 'createdTodayOrders', 'scheduledOrders', 'deliveryTodayOrders',
             'assignedTodayOrders', 'overdueOrders', 'Ordered',
             'Orderdelivered', 'Ordercanceled', 'Orderall', 'OrderdeAmount',
@@ -420,7 +424,8 @@ class DashboarController extends Controller
         ?int $filterDays = null,
         ?string $status = null,
         string $dateField = 'created_at',
-        ?bool $isWholesale = null
+        ?bool $isWholesale = null,
+        bool $combineWholesaleSubtotal = false
     ): array {
         $formats = [
             'day' => '%Y-%m-%d',
@@ -451,7 +456,9 @@ class DashboarController extends Controller
         if ($aggregate === 'count') {
             $query->selectRaw('COUNT(*) AS aggregate_value');
         } elseif ($aggregate === 'sum' && $aggregateField !== null) {
-            $query->selectRaw('COALESCE(SUM(`' . $aggregateField . '`), 0) AS aggregate_value');
+            $query->selectRaw($combineWholesaleSubtotal
+                ? 'COALESCE(SUM(CASE WHEN is_wholesale = 1 THEN subtotal ELSE `'.$aggregateField.'` END), 0) AS aggregate_value'
+                : 'COALESCE(SUM(`' . $aggregateField . '`), 0) AS aggregate_value');
         } else {
             throw new \InvalidArgumentException('Agrégat de graphique non pris en charge.');
         }

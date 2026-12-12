@@ -1,6 +1,10 @@
 <div class="product-audit-page">
     @php
-        $salesChannelLabel = $saleChannel === 'wholesale' ? 'Ventes grossistes' : 'Ventes boutiques';
+        $salesChannelLabel = match ($saleChannel) {
+            'wholesale' => 'Ventes grossistes',
+            'all' => 'Toutes les ventes · boutiques et grossistes',
+            default => 'Ventes boutiques',
+        };
         $periodLabel = match ($filterType) {
             'day' => $selectedDay ? \Illuminate\Support\Carbon::parse($selectedDay)->format('d/m/Y') : 'Jour sélectionné',
             'week' => $selectedWeek ? 'Semaine ' . substr($selectedWeek, -2) . ' · ' . substr($selectedWeek, 0, 4) : 'Semaine sélectionnée',
@@ -109,7 +113,7 @@
             <div>
                 <p class="audit-eyebrow">Pilotage commercial</p>
                 <h1>Audit des ventes produits</h1>
-                <p>Analyse séparée des ventes boutiques ou grossistes sur la période choisie.</p>
+                <p>Analyse les ventes boutique, grossiste ou les deux canaux sur la période choisie.</p>
             </div>
             <button type="button" onclick="window.print()" class="audit-print no-print"><span class="material-icons" aria-hidden="true">print</span>Imprimer le rapport</button>
         </div>
@@ -126,6 +130,7 @@
                         <select id="audit-sales-channel" wire:model="saleChannel" class="form-control">
                             <option value="shop">Ventes boutiques</option>
                             <option value="wholesale">Ventes grossistes</option>
+                            <option value="all">Tous les canaux</option>
                         </select>
                     </div>
                     <div class="audit-field">

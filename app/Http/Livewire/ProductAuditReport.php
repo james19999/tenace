@@ -56,8 +56,11 @@ class ProductAuditReport extends Component
         $query = DB::table('products')
             ->join('order_items', 'products.id', '=', 'order_items.product_id')
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
-            ->where('orders.status', 'delivered')
-            ->where('orders.is_wholesale', $this->saleChannel === 'wholesale');
+            ->where('orders.status', 'delivered');
+
+        if ($this->saleChannel !== 'all') {
+            $query->where('orders.is_wholesale', $this->saleChannel === 'wholesale');
+        }
 
         switch ($this->filterType) {
 
@@ -116,8 +119,11 @@ class ProductAuditReport extends Component
     protected function deliveredOrdersQuery()
     {
         $query = Order::query()
-            ->where('status', 'delivered')
-            ->where('is_wholesale', $this->saleChannel === 'wholesale');
+            ->where('status', 'delivered');
+
+        if ($this->saleChannel !== 'all') {
+            $query->where('is_wholesale', $this->saleChannel === 'wholesale');
+        }
 
         switch ($this->filterType) {
             case 'day':
@@ -152,7 +158,9 @@ class ProductAuditReport extends Component
 
         $this->totalQty = (int) ($aggregates->qty ?? 0);
         $this->totalAmount = (float) ($aggregates->amount ?? 0);
-        $this->total = $this->deliveredOrdersQuery()->sum('total');
+        $this->total = $this->deliveredOrdersQuery()
+            ->selectRaw('COALESCE(SUM(CASE WHEN is_wholesale = 1 THEN subtotal ELSE total END), 0) as sales_total')
+            ->value('sales_total');
     }
 
     public function getTaxProperty()

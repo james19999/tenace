@@ -32,8 +32,9 @@
                     <div class="card-body">
                         <div class="row">
                             <div class="col">
-                                <h5 class="text-uppercase text-muted mb-0 card-title">Chiffre d’affaires du jour </h5><span
-                                    style="font-size: 130%" class="h1 font-weight-bold mb-0">{{ $OrderdeAmount }} XOF</span>
+                                <h5 class="text-uppercase text-muted mb-0 card-title">Chiffre d’affaires total du jour</h5><span
+                                    style="font-size: 130%" class="h1 font-weight-bold mb-0">{{ number_format((float) $totalDeliveredTodayAmount, 0, ',', ' ') }} XOF</span>
+                                <small class="d-block text-muted mt-2">Boutique + grossiste · commandes livrées</small>
                             </div>
                             <div class="col-auto col">
                                 <div>
@@ -62,8 +63,9 @@
                     <div class="card-body">
                         <div class="row">
                             <div class="col">
-                                <h5 class="text-uppercase text-muted mb-0 card-title">Chiffre d’affaires hebdomadaire</h5>
+                                <h5 class="text-uppercase text-muted mb-0 card-title">Chiffre d’affaires total · semaine</h5>
                                 <span style="font-size: 130%" class="h1 font-weight-bold mb-0">{{ number_format((float) $totalOrdersThisWeek, 0, ',', ' ') }} XOF</span>
+                                <small class="d-block text-muted mt-2">Boutique + grossiste · commandes livrées</small>
                             </div>
                             <div class="col-auto col">
                                 <div class="btn btn-transparent-primary btn-lg btn-circle">
@@ -163,7 +165,7 @@
                     <div class="card-body">
                         <div class="row">
                             <div class="col">
-                <h5 class="text-uppercase text-muted mb-0 card-title">Chiffre d'affaire annuel</h5><span
+                <h5 class="text-uppercase text-muted mb-0 card-title">Chiffre d’affaires annuel boutique</h5><span
                                     style="font-size: 130%" class="h1 font-weight-bold mb-0">{{ number_format((float) $totalCommandes, 0, ',', ' ') }}
                                     XOF</span>
                             </div>
@@ -180,6 +182,15 @@
                                 </div>
                             </div>
                         </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-md-6 col-lg-3 dashboard-kpi-revenue">
+                <div class="card shadow">
+                    <div class="card-body">
+                        <h5 class="text-uppercase text-muted mb-0 card-title">Chiffre d’affaires total livré · année</h5>
+                        <span style="font-size: 130%" class="h1 font-weight-bold mb-0">{{ number_format((float) $totalChiffreAffairesAnnuel, 0, ',', ' ') }} XOF</span>
+                        <small class="d-block text-muted mt-2">Boutique + grossiste · produits grossistes hors frais de livraison</small>
                     </div>
                 </div>
             </div>
