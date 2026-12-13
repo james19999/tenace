@@ -64,7 +64,7 @@ class DashboarController extends Controller
             ->where('is_wholesale', true)
             ->sum('subtotal');
         $totalWholesaleOrdersThisWeek = $wholesaleOrdersThisWeek;
-        $totalOrdersThisWeek = (float) $shopOrdersThisWeek + (float) $wholesaleOrdersThisWeek;
+        $totalOrdersThisWeek = (float) $shopOrdersThisWeek;
 
         $dashboardOrders = fn () => Order::with(['costumer', 'user'])
             ->where('brouillon', 1)
@@ -270,7 +270,7 @@ class DashboarController extends Controller
             ->where('delivered_at', '>=', $todayStart)
             ->where('delivered_at', '<', $tomorrow)
             ->sum('subtotal');
-        $totalDeliveredTodayAmount = (float) $deliveredTodayMetrics->delivered_amount + (float) $wholesaleDeliveredTodayAmount;
+        $totalDeliveredTodayAmount = (float) $deliveredTodayMetrics->delivered_amount;
 
         $Ordered = (int) $todayOrderMetrics->ordered_count;
         $Orderdelivered = (int) $deliveredTodayMetrics->delivered_count;

@@ -32,9 +32,9 @@
                     <div class="card-body">
                         <div class="row">
                             <div class="col">
-                                <h5 class="text-uppercase text-muted mb-0 card-title">Chiffre d’affaires total du jour</h5><span
+                                <h5 class="text-uppercase text-muted mb-0 card-title">Chiffre d’affaires boutique du jour</h5><span
                                     style="font-size: 130%" class="h1 font-weight-bold mb-0">{{ number_format((float) $totalDeliveredTodayAmount, 0, ',', ' ') }} XOF</span>
-                                <small class="d-block text-muted mt-2">Boutique + grossiste · commandes livrées</small>
+                                <small class="d-block text-muted mt-2">Commandes boutique livrées</small>
                             </div>
                             <div class="col-auto col">
                                 <div>
@@ -63,9 +63,9 @@
                     <div class="card-body">
                         <div class="row">
                             <div class="col">
-                                <h5 class="text-uppercase text-muted mb-0 card-title">Chiffre d’affaires total · semaine</h5>
+                                <h5 class="text-uppercase text-muted mb-0 card-title">Chiffre d’affaires boutique · semaine</h5>
                                 <span style="font-size: 130%" class="h1 font-weight-bold mb-0">{{ number_format((float) $totalOrdersThisWeek, 0, ',', ' ') }} XOF</span>
-                                <small class="d-block text-muted mt-2">Boutique + grossiste · commandes livrées</small>
+                                <small class="d-block text-muted mt-2">Commandes boutique livrées</small>
                             </div>
                             <div class="col-auto col">
                                 <div class="btn btn-transparent-primary btn-lg btn-circle">
