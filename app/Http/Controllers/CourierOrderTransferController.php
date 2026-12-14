@@ -86,14 +86,8 @@ class CourierOrderTransferController extends Controller
         } catch (HttpExceptionInterface $exception) {
             return response()->json(['message' => $exception->getMessage() ?: 'Cette commande ne peut plus être transférée.'], $exception->getStatusCode());
         }
+        // Sans position GPS du client, on liste quand même les livreurs disponibles (sans distance).
         $destination = $this->coordinatesFromUrl($order->delivery_location_url);
-
-        if (! $destination) {
-            return response()->json([
-                'message' => 'Aucune position GPS n’est enregistrée pour cette adresse. Demande au client de partager sa position, puis ajoute son lien Google Maps à la commande.',
-                'candidates' => [],
-            ], 422);
-        }
 
         $countryCode = $this->orderCountryCode($order);
         $freshLocations = CourierLiveLocation::query()
@@ -116,12 +110,14 @@ class CourierOrderTransferController extends Controller
                 return [
                     'id' => (int) $location->courier_id,
                     'name' => $location->courier->name,
-                    'distance_meters' => $this->distanceMeters($destination['lat'], $destination['lng'], $location->latitude, $location->longitude),
+                    'distance_meters' => $destination
+                        ? $this->distanceMeters($destination['lat'], $destination['lng'], $location->latitude, $location->longitude)
+                        : null,
                     'accuracy_meters' => $location->accuracy_meters,
                     'updated_at' => $location->recorded_at?->toIso8601String(),
                 ];
             })
-            ->sortBy('distance_meters')
+            ->sortBy(fn (array $candidate) => $candidate['distance_meters'] ?? PHP_INT_MAX)
             ->take(10)
             ->values();
 
@@ -129,6 +125,7 @@ class CourierOrderTransferController extends Controller
             'message' => $candidates->isEmpty()
                 ? 'Aucun livreur disponible avec une position récente. Les livreurs doivent activer le partage de leur position et terminer leur livraison en cours.'
                 : null,
+            'has_destination' => (bool) $destination,
             'destination' => $order->delivery_address,
             'candidates' => $candidates,
         ]);
@@ -152,8 +149,6 @@ class CourierOrderTransferController extends Controller
             $this->ensureTransferable($lockedOrder, $courier);
 
             $destination = $this->coordinatesFromUrl($lockedOrder->delivery_location_url);
-            abort_unless($destination, 409,
-                'La position GPS du client manque. Ajoute son lien de localisation avant de transférer la commande.');
 
             $recipient = User::query()->whereKey($data['recipient_id'])
                 ->where('user_type', User::ROLE_LIVREUR)->where('active', true)
@@ -174,14 +169,16 @@ class CourierOrderTransferController extends Controller
                 ->lockForUpdate()->first();
             abort_unless($location, 409, 'La position de ce livreur n’est plus récente. Actualise la liste avant de transférer.');
 
-            $distance = $this->distanceMeters($destination['lat'], $destination['lng'], $location->latitude, $location->longitude);
+            $distance = $destination
+                ? $this->distanceMeters($destination['lat'], $destination['lng'], $location->latitude, $location->longitude)
+                : null;
             $transfer = CourierOrderTransfer::query()->create([
                 'order_id' => $lockedOrder->id,
                 'from_courier_id' => $courier->id,
                 'to_courier_id' => $recipient->id,
                 'initiated_by' => $courier->id,
-                'destination_latitude' => $destination['lat'],
-                'destination_longitude' => $destination['lng'],
+                'destination_latitude' => $destination['lat'] ?? null,
+                'destination_longitude' => $destination['lng'] ?? null,
                 'recipient_latitude' => $location->latitude,
                 'recipient_longitude' => $location->longitude,
                 'distance_meters' => $distance,
@@ -260,6 +257,28 @@ class CourierOrderTransferController extends Controller
     {
         if (! filled($url)) return null;
         $decoded = rawurldecode(html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $coordinates = $this->extractCoordinates($decoded);
+        if ($coordinates) return $coordinates;
+
+        // Liens courts Google Maps (maps.app.goo.gl, goo.gl/maps) : on suit la redirection pour lire les coordonnées.
+        if (preg_match('#^https?://(maps\.app\.goo\.gl|goo\.gl/maps)/#i', trim($decoded))) {
+            $resolved = \Illuminate\Support\Facades\Cache::remember('maps-short-link:'.sha1($decoded), now()->addDays(30), function () use ($decoded): string {
+                try {
+                    $response = \Illuminate\Support\Facades\Http::timeout(5)->withOptions(['allow_redirects' => ['max' => 5, 'track_redirects' => true]])->get(trim($decoded));
+                    $history = $response->headers()['X-Guzzle-Redirect-History'] ?? [];
+                    return rawurldecode(implode(' ', $history).' '.(string) $response->effectiveUri());
+                } catch (\Throwable $exception) {
+                    return '';
+                }
+            });
+            if (trim($resolved) !== '') return $this->extractCoordinates($resolved);
+        }
+
+        return null;
+    }
+
+    private function extractCoordinates(string $decoded): ?array
+    {
         $patterns = [
             '/@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/',
             '/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/',

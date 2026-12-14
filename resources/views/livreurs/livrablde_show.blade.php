@@ -801,7 +801,9 @@
                             status.classList.add('is-error');
                             return;
                         }
-                        status.textContent = 'Choisis un livreur. La distance indiquée est une estimation en ligne droite.';
+                        status.textContent = data.has_destination
+                            ? 'Choisis un livreur. La distance indiquée est une estimation en ligne droite.'
+                            : 'Le client n’a pas de position GPS : la distance ne peut pas être calculée. Voici les livreurs disponibles, choisis celui qui connaît le mieux le quartier.';
                         data.candidates.forEach(function (candidate, index) {
                             var label = document.createElement('label');
                             label.className = 'dd-transfer-candidate';
@@ -811,7 +813,9 @@
                             var content = document.createElement('span');
                             var name = document.createElement('strong'); name.textContent = candidate.name;
                             var distance = document.createElement('small');
-                            distance.textContent = candidate.distance_meters < 1000
+                            distance.textContent = candidate.distance_meters === null
+                                ? 'Position partagée ' + (candidate.updated_at ? 'à ' + new Date(candidate.updated_at).toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'}) : 'récemment')
+                                : candidate.distance_meters < 1000
                                 ? candidate.distance_meters + ' m du client'
                                 : (candidate.distance_meters / 1000).toLocaleString('fr-FR', {maximumFractionDigits:1}) + ' km du client';
                             content.append(name, distance); label.append(input, content); candidates.append(label);

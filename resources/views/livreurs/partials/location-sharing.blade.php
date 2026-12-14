@@ -82,26 +82,49 @@
                 start.disabled = false;
                 return;
             }
+            if (watchId !== null) {
+                navigator.geolocation.clearWatch(watchId);
+                watchId = null;
+            }
             start.disabled = true;
-            status.textContent = 'En attente de la position…';
-            watchId = navigator.geolocation.watchPosition(function (position) {
+            status.textContent = 'Recherche de ta position…';
+            var usedFallback = false;
+
+            function onPosition(position) {
                 lastPosition = position;
                 Promise.resolve(consentRequest).then(function () { send(position); }).catch(function () {
                     status.textContent = 'Le partage n’a pas pu être autorisé. Réessaie.';
                 });
                 start.hidden = true;
                 start.disabled = false;
-            }, function (error) {
-                if (error.code === 1 && watchId !== null) {
-                    navigator.geolocation.clearWatch(watchId);
+            }
+
+            function onError(error) {
+                if (error.code === 1) {
+                    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
                     watchId = null;
+                    start.hidden = false;
+                    start.disabled = false;
+                    status.textContent = 'La localisation est refusée dans le navigateur. Tu peux la réactiver dans ses réglages.';
+                    return;
                 }
+                // GPS précis trop lent ou indisponible (intérieur, mode économie) : on bascule sur la position approximative (Wi-Fi / réseau).
+                if (!usedFallback) {
+                    usedFallback = true;
+                    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+                    status.textContent = 'Le GPS met du temps… recherche d’une position approximative.';
+                    watchId = navigator.geolocation.watchPosition(onPosition, onError, {enableHighAccuracy:false, maximumAge:300000, timeout:30000});
+                    return;
+                }
+                if (lastPosition) return;
                 start.hidden = false;
                 start.disabled = false;
-                status.textContent = error.code === 1
-                    ? 'La localisation est refusée dans le navigateur. Tu peux la réactiver dans ses réglages.'
-                    : 'Position indisponible. Vérifie le GPS et réessaie.';
-            }, {enableHighAccuracy:true, maximumAge:30000, timeout:15000});
+                status.textContent = error.code === 3
+                    ? 'La position met trop de temps à arriver. Active la localisation du téléphone (mode précis), rapproche-toi d’une fenêtre ou active le Wi-Fi, puis réessaie.'
+                    : 'Ton téléphone ne trouve pas ta position. Active la localisation (GPS) dans les réglages du téléphone, puis réessaie.';
+            }
+
+            watchId = navigator.geolocation.watchPosition(onPosition, onError, {enableHighAccuracy:true, maximumAge:60000, timeout:20000});
         }
 
         window.setInterval(function () {

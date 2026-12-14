@@ -26,7 +26,7 @@ class CourierOrderTransferredNotification extends Notification
             'module' => 'courier_order_transfer',
             'title' => $this->recipient ? 'Nouvelle commande transférée' : 'Commande transférée',
             'message' => $this->recipient
-                ? 'La commande '.($order?->code ?: '#'.$this->transfer->order_id).' t’a été transférée. Distance estimée jusqu’au client : '.number_format($this->transfer->distance_meters / 1000, 1, ',', ' ').' km.'
+                ? 'La commande '.($order?->code ?: '#'.$this->transfer->order_id).' t’a été transférée.'.($this->transfer->distance_meters !== null ? ' Distance estimée jusqu’au client : '.number_format($this->transfer->distance_meters / 1000, 1, ',', ' ').' km.' : '')
                 : 'La commande '.($order?->code ?: '#'.$this->transfer->order_id).' a été transférée à '.$this->transfer->toCourier?->name.'. Motif : '.$this->transfer->reason,
             'url' => $this->recipient
                 ? route('livrableshow', $this->transfer->order_id)

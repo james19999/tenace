@@ -67,6 +67,7 @@
     .courier-live-marker.assigned{background:#d08a19}.courier-live-marker.en_route{background:var(--clm-red)}
     .courier-live-marker.is-fresh{animation:courier-live-pulse 2s ease-out infinite}
     @keyframes courier-live-pulse{0%{box-shadow:0 0 0 0 #851b1b55,0 2px 9px #1c263544}70%{box-shadow:0 0 0 10px #851b1b00,0 2px 9px #1c263544}100%{box-shadow:0 0 0 0 #851b1b00,0 2px 9px #1c263544}}
+    .courier-live-map-card .courier-live-place,.courier-live-popup .courier-live-place{color:#292d38;font-weight:700}
     .courier-live-popup strong,.courier-live-popup span{display:block;margin:3px 0}
     .courier-live-popup span{color:#616b7a;font-size:12px}
     @media(max-width:900px){.courier-live-map-layout{grid-template-columns:minmax(0,1fr) 290px}}
@@ -108,6 +109,12 @@
             return L.divIcon({className: '', html: '<span class="' + className + '"></span>', iconSize: [28, 28], iconAnchor: [14, 14]});
         }
 
+        function neighborhoodLabel(courier) {
+            return courier.neighborhood
+                ? '📍 Vers ' + courier.neighborhood
+                : '📍 Quartier en cours de recherche…';
+        }
+
         function markerPopup(courier) {
             var popup = document.createElement('div');
             popup.className = 'courier-live-popup';
@@ -117,6 +124,10 @@
             var state = document.createElement('span');
             state.textContent = statusLabel(courier) + (courier.order ? ' · ' + courier.order.code : '');
             popup.append(state);
+            var place = document.createElement('span');
+            place.className = 'courier-live-place';
+            place.textContent = neighborhoodLabel(courier);
+            popup.append(place);
             var currentLocation = document.createElement('a');
             currentLocation.href = currentLocationUrl(courier);
             currentLocation.target = '_blank';
@@ -163,7 +174,10 @@
                 currentLocation.target = '_blank';
                 currentLocation.rel = 'noopener noreferrer';
                 currentLocation.textContent = 'Voir sa position / le lieu proche sur Google Maps';
-                card.append(name, state, updated, currentLocation);
+                var place = document.createElement('span');
+                place.className = 'courier-live-place';
+                place.textContent = neighborhoodLabel(courier);
+                card.append(name, state, place, updated, currentLocation);
                 if (courier.order && courier.order.address) {
                     var address = document.createElement('span');
                     address.textContent = 'Destination : ' + courier.order.address;

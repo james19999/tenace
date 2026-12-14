@@ -56,7 +56,8 @@ class CourierLiveMapController extends Controller
             ->groupBy(fn (Order $order): string => (string) $order->user_id)
             ->map(fn ($orders) => $orders->first());
 
-        $couriers = $locations->map(function (CourierLiveLocation $location) use ($activeOrders): array {
+        $neighborhoods = new \App\Services\CourierNeighborhoodResolver();
+        $couriers = $locations->map(function (CourierLiveLocation $location) use ($activeOrders, $neighborhoods): array {
             $order = $activeOrders->get((string) $location->courier_id);
             $departed = $order && filled($order->courier_departed_at);
 
@@ -66,6 +67,7 @@ class CourierLiveMapController extends Controller
                 'latitude' => (float) $location->latitude,
                 'longitude' => (float) $location->longitude,
                 'accuracy_meters' => $location->accuracy_meters,
+                'neighborhood' => $neighborhoods->resolve((float) $location->latitude, (float) $location->longitude),
                 'recorded_at' => $location->recorded_at?->toIso8601String(),
                 'age_seconds' => max(0, now()->diffInSeconds($location->recorded_at)),
                 'status' => $order ? ($departed ? 'en_route' : 'assigned') : 'available',
