@@ -14,6 +14,10 @@ class RequireCourierLocationSharing
 
     public function handle(Request $request, Closure $next): Response
     {
+        if (! config('couriers.location_sharing_required')) {
+            return $next($request);
+        }
+
         $courier = $request->user();
         if (! $courier || $courier->user_type !== User::ROLE_LIVREUR || ! $courier->active) {
             return $next($request);

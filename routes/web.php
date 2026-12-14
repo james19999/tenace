@@ -155,7 +155,9 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware(['role:LVS'])->prefix('courier')->name('courier.')->group(function () {
-        Route::get('/location-required', fn () => view('livreurs.location-required'))
+        Route::get('/location-required', fn () => config('couriers.location_sharing_required')
+            ? view('livreurs.location-required')
+            : redirect()->route('Admin'))
             ->middleware('courier.active')->name('location.required');
         Route::post('/location/consent', [\App\Http\Controllers\CourierOrderTransferController::class, 'grantLocationConsent'])->middleware('throttle:10,1')->name('location.consent');
         Route::post('/location', [\App\Http\Controllers\CourierOrderTransferController::class, 'updateLocation'])->middleware('throttle:30,1')->name('location.update');

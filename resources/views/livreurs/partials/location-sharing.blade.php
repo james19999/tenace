@@ -10,8 +10,8 @@
     <div class="courier-location-sharing__card">
         <div>
             <strong @if(request()->routeIs('courier.location.required')) id="courier-location-required-title" @endif>{{ request()->routeIs('courier.location.required') ? 'Partage ta position pour continuer' : 'Position partagée pendant ta connexion' }}</strong>
-            <p @if(request()->routeIs('courier.location.required')) id="courier-location-required-description" @endif>Pour utiliser ton espace livreur, autorise la localisation dans ton navigateur. Ta position et ton trajet de la journée seront visibles par l’administration et les responsables autorisés (le trajet est effacé chaque nuit). Si tu l’as déjà refusée, modifie l’autorisation GPS dans les réglages du site puis recharge la page.</p>
-            <span data-location-status role="status" aria-live="polite">{{ $locationConsentSaved ? 'En attente de ta position actuelle…' : 'La localisation est nécessaire pour accéder à ton espace.' }}</span>
+            <p @if(request()->routeIs('courier.location.required')) id="courier-location-required-description" @endif>{{ config('couriers.location_sharing_required') ? 'Pour utiliser ton espace livreur, autorise' : 'Active le partage pour faciliter le suivi et les transferts de commandes : autorise' }} la localisation dans ton navigateur. Ta position et ton trajet de la journée seront visibles par l’administration et les responsables autorisés (le trajet est effacé chaque nuit). Si tu l’as déjà refusée, modifie l’autorisation GPS dans les réglages du site puis recharge la page.</p>
+            <span data-location-status role="status" aria-live="polite">{{ $locationConsentSaved ? 'En attente de ta position actuelle…' : (config('couriers.location_sharing_required') ? 'La localisation est nécessaire pour accéder à ton espace.' : 'Le partage est conseillé mais pas obligatoire pour le moment.') }}</span>
         </div>
         <div class="courier-location-actions">
             <button type="button" data-location-start>Autoriser et partager ma position</button>
