@@ -97,12 +97,23 @@ class LoginController extends Controller
         }
 
         if ($user instanceof User && $user->isLivreur()) {
+            $request->session()->forget('courier_location_verified');
+            $intended = $request->session()->pull('url.intended');
+            $intendedPath = $intended ? parse_url($intended, PHP_URL_PATH) : null;
+            $intendedQuery = $intended ? parse_url($intended, PHP_URL_QUERY) : null;
+            $locationReturnUrl = is_string($intendedPath)
+                && str_starts_with($intendedPath, '/')
+                && ! str_starts_with($intendedPath, '//')
+                ? $intendedPath.($intendedQuery ? '?'.$intendedQuery : '')
+                : '/Admin';
+            $request->session()->put('courier_location_intended_url', $locationReturnUrl);
+
             if ((int) $user->courier_location_sharing_consent_version === 2 && $user->courier_location_sharing_enabled_at) {
                 $request->session()->put('courier_location_consent', true);
                 $request->session()->put('courier_location_consent_version', 2);
-            } else {
-                $request->session()->flash('courier_location_prompt', true);
             }
+
+            return redirect()->route('courier.location.required');
         }
 
         $homeUrl = $user instanceof User ? $user->homeUrl() : RouteServiceProvider::HOME;

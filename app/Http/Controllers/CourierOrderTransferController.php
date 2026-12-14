@@ -61,6 +61,7 @@ class CourierOrderTransferController extends Controller
                 'recorded_at' => now(),
             ]
         );
+        $request->session()->put('courier_location_verified', true);
 
         return response()->json(['message' => 'Position actualisée.']);
     }

@@ -99,6 +99,10 @@
             return 'Disponible';
         }
 
+        function currentLocationUrl(courier) {
+            return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(courier.latitude + ',' + courier.longitude);
+        }
+
         function markerIcon(courier) {
             var className = 'courier-live-marker is-fresh' + (courier.status === 'available' ? '' : ' ' + courier.status);
             return L.divIcon({className: '', html: '<span class="' + className + '"></span>', iconSize: [28, 28], iconAnchor: [14, 14]});
@@ -113,6 +117,12 @@
             var state = document.createElement('span');
             state.textContent = statusLabel(courier) + (courier.order ? ' · ' + courier.order.code : '');
             popup.append(state);
+            var currentLocation = document.createElement('a');
+            currentLocation.href = currentLocationUrl(courier);
+            currentLocation.target = '_blank';
+            currentLocation.rel = 'noopener noreferrer';
+            currentLocation.textContent = 'Voir sa position / le lieu proche sur Google Maps';
+            popup.append(currentLocation);
             if (courier.order && courier.order.address) {
                 var address = document.createElement('span');
                 address.textContent = 'Destination : ' + courier.order.address;
@@ -148,7 +158,12 @@
                 state.textContent = statusLabel(courier) + (courier.order ? ' · ' + courier.order.code : '');
                 var updated = document.createElement('small');
                 updated.textContent = 'Position actualisée il y a ' + Math.max(0, Math.floor(courier.age_seconds)) + ' s';
-                card.append(name, state, updated);
+                var currentLocation = document.createElement('a');
+                currentLocation.href = currentLocationUrl(courier);
+                currentLocation.target = '_blank';
+                currentLocation.rel = 'noopener noreferrer';
+                currentLocation.textContent = 'Voir sa position / le lieu proche sur Google Maps';
+                card.append(name, state, updated, currentLocation);
                 if (courier.order && courier.order.address) {
                     var address = document.createElement('span');
                     address.textContent = 'Destination : ' + courier.order.address;
