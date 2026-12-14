@@ -109,6 +109,8 @@ class ApiController extends Controller
             ->where('type','PU')
             ->with(['costumer','user' ,'orderItems.product'])
             ->get();
+            // Commandes pas encore prises : le numéro du client reste caché au livreur.
+            $orders->each(fn ($order) => $this->hideCustomerPhoneFromCourier($order));
           return Response::json(['status'=>true,'order'=>$orders]);
         } catch (\Throwable $th) {
             //throw $th;
@@ -117,10 +119,22 @@ class ApiController extends Controller
         }
      }
 
+     private function hideCustomerPhoneFromCourier(Order $order): void
+     {
+        if (auth()->user()?->user_type !== \App\Models\User::ROLE_LIVREUR) {
+            return;
+        }
+        $order->makeHidden(['delivery_phone']);
+        $order->costumer?->makeHidden(['phone', 'phone2', 'whatsapp', 'telephone']);
+     }
+
      public function order_detail($id){
         try {
             // Retrieve the order with its associated order items and products
             $order = Order::with(['orderItems.product'])->findOrFail($id);
+            if ((string) $order->user_id !== (string) auth()->id()) {
+                $this->hideCustomerPhoneFromCourier($order);
+            }
 
             // Extract the product details from the order items
             $products = $order->orderItems->map(function ($orderItem) {

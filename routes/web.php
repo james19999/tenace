@@ -119,6 +119,8 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['role:ADMINUSER,MNG,SCR'])->prefix('livreurs/temps-reel')->name('courier-live-map.')->group(function () {
         Route::get('/', [\App\Http\Controllers\CourierLiveMapController::class, 'index'])->name('index');
         Route::get('/positions', [\App\Http\Controllers\CourierLiveMapController::class, 'positions'])->middleware('throttle:30,1')->name('positions');
+        Route::get('/historique', [\App\Http\Controllers\CourierLiveMapController::class, 'history'])->middleware('throttle:30,1')->name('history');
+        Route::get('/historique/{courier}', [\App\Http\Controllers\CourierLiveMapController::class, 'courierHistory'])->middleware('throttle:60,1')->name('history.courier');
     });
 
     Route::get('/orders/delivery-location-search', \App\Http\Controllers\DeliveryLocationSearchController::class)

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CourierLiveLocation;
+use App\Models\CourierLocationPoint;
 use App\Models\CourierOrderTransfer;
 use App\Models\CourierOrderCancellationRequest;
 use App\Models\Orders\Order;
@@ -62,8 +63,40 @@ class CourierOrderTransferController extends Controller
             ]
         );
         $request->session()->put('courier_location_verified', true);
+        $this->recordTrailPoint($courier, $data);
 
         return response()->json(['message' => 'Position actualisée.']);
+    }
+
+    /**
+     * Ajoute un point au trajet du jour seulement si le livreur a bougé (> 25 m) ou toutes les 5 minutes,
+     * pour garder un historique lisible sans enregistrer chaque envoi.
+     */
+    private function recordTrailPoint(User $courier, array $data): void
+    {
+        if (($data['accuracy'] ?? 0) > 1000) {
+            return;
+        }
+
+        $last = CourierLocationPoint::query()
+            ->where('courier_id', $courier->id)
+            ->where('recorded_at', '>=', now('Africa/Lome')->startOfDay()->utc())
+            ->latest('recorded_at')
+            ->first();
+
+        $moved = ! $last || $this->distanceMeters($last->latitude, $last->longitude, (float) $data['latitude'], (float) $data['longitude']) > 25;
+        $stale = ! $last || $last->recorded_at->lt(now()->subMinutes(5));
+        if (! $moved && ! $stale) {
+            return;
+        }
+
+        CourierLocationPoint::query()->create([
+            'courier_id' => $courier->id,
+            'latitude' => $data['latitude'],
+            'longitude' => $data['longitude'],
+            'accuracy_meters' => $data['accuracy'] ?? null,
+            'recorded_at' => now(),
+        ]);
     }
 
     public function forgetLocation(Request $request): JsonResponse

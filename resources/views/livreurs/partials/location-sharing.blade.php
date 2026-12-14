@@ -10,7 +10,7 @@
     <div class="courier-location-sharing__card">
         <div>
             <strong @if(request()->routeIs('courier.location.required')) id="courier-location-required-title" @endif>{{ request()->routeIs('courier.location.required') ? 'Partage ta position pour continuer' : 'Position partagée pendant ta connexion' }}</strong>
-            <p @if(request()->routeIs('courier.location.required')) id="courier-location-required-description" @endif>Pour utiliser ton espace livreur, autorise la localisation dans ton navigateur. Ta position sera visible par l’administration et les responsables autorisés pendant ta connexion. Si tu l’as déjà refusée, modifie l’autorisation GPS dans les réglages du site puis recharge la page.</p>
+            <p @if(request()->routeIs('courier.location.required')) id="courier-location-required-description" @endif>Pour utiliser ton espace livreur, autorise la localisation dans ton navigateur. Ta position et ton trajet de la journée seront visibles par l’administration et les responsables autorisés (le trajet est effacé chaque nuit). Si tu l’as déjà refusée, modifie l’autorisation GPS dans les réglages du site puis recharge la page.</p>
             <span data-location-status role="status" aria-live="polite">{{ $locationConsentSaved ? 'En attente de ta position actuelle…' : 'La localisation est nécessaire pour accéder à ton espace.' }}</span>
         </div>
         <div class="courier-location-actions">

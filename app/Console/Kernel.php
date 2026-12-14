@@ -18,6 +18,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('finance:backup')->dailyAt('01:45')->withoutOverlapping();
         $schedule->command('finance:notify-loan-due')->dailyAt('08:00')->withoutOverlapping();
         $schedule->command('finance:send-daily-summary')->dailyAt('20:00')->timezone('Africa/Lome')->withoutOverlapping();
+        $schedule->command('couriers:purge-location-history')->dailyAt('00:05')->timezone('Africa/Lome')->withoutOverlapping();
         $schedule->command('couriers:deactivate-for-night')->dailyAt('00:00')->timezone('Africa/Lome')->withoutOverlapping();
         $schedule->call(fn () => CourierLiveLocation::query()->where('recorded_at', '<', now()->subMinutes(3))->delete())
             ->everyMinute()->name('couriers:purge-expired-live-locations')->withoutOverlapping();

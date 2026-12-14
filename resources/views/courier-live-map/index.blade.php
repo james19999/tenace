@@ -6,7 +6,7 @@
         <div>
             <span class="courier-live-map-eyebrow">Suivi des livraisons</span>
             <h1>Livreurs en temps réel</h1>
-            <p>Seuls les livreurs ayant accepté le partage apparaissent. Les positions expirent après trois minutes sans actualisation.</p>
+            <p>Seuls les livreurs ayant accepté le partage apparaissent. Les positions expirent après trois minutes sans actualisation. L’onglet « Trajets du jour » montre où chaque livreur est passé depuis ce matin.</p>
         </div>
         <span class="courier-live-map-refresh"><i></i> Actualisation toutes les 15 secondes</span>
     </header>
@@ -21,13 +21,26 @@
 
     <section class="courier-live-map-layout">
         <div class="courier-live-map-frame">
+            <div class="courier-trail-banner" data-trail-banner hidden>
+                <span data-trail-title></span>
+                <button type="button" data-trail-hide>Masquer le trajet</button>
+            </div>
             <div id="courier-live-map" role="application" aria-label="Carte des livreurs ayant partagé leur position"></div>
             <div class="courier-live-map-legend"><span><i class="available"></i> Disponible</span><span><i class="assigned"></i> Course attribuée</span><span><i class="en-route"></i> En route</span></div>
         </div>
         <aside class="courier-live-map-list">
-            <h2>Livreurs visibles</h2>
-            <p>La position est transmise pendant la session active du livreur.</p>
-            <div data-courier-list class="courier-live-map-couriers"><div class="courier-live-map-empty">Recherche des positions récentes…</div></div>
+            <div class="courier-live-tabs" role="tablist">
+                <button type="button" role="tab" class="is-active" data-tab="live" aria-selected="true">En direct</button>
+                <button type="button" role="tab" data-tab="history" aria-selected="false">Trajets du jour</button>
+            </div>
+            <div data-panel="live">
+                <p>La position est transmise pendant la session active du livreur.</p>
+                <div data-courier-list class="courier-live-map-couriers"><div class="courier-live-map-empty">Recherche des positions récentes…</div></div>
+            </div>
+            <div data-panel="history" hidden>
+                <p>Où chaque livreur est passé depuis ce matin, même s’il s’est déconnecté. L’historique est effacé chaque nuit.</p>
+                <div data-history-list class="courier-live-map-couriers"><div class="courier-live-map-empty">Chargement des trajets…</div></div>
+            </div>
         </aside>
     </section>
 </div>
@@ -68,6 +81,17 @@
     .courier-live-marker.is-fresh{animation:courier-live-pulse 2s ease-out infinite}
     @keyframes courier-live-pulse{0%{box-shadow:0 0 0 0 #851b1b55,0 2px 9px #1c263544}70%{box-shadow:0 0 0 10px #851b1b00,0 2px 9px #1c263544}100%{box-shadow:0 0 0 0 #851b1b00,0 2px 9px #1c263544}}
     .courier-live-map-card .courier-live-place,.courier-live-popup .courier-live-place{color:#292d38;font-weight:700}
+    .courier-live-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 0 12px;padding:4px;border-radius:10px;background:#f2f4f7}
+    .courier-live-tabs button{padding:8px;border:0;border-radius:7px;background:transparent;color:#5b6475;font-size:13px;font-weight:750;cursor:pointer}
+    .courier-live-tabs button.is-active{background:#fff;color:var(--clm-red);box-shadow:0 1px 4px #1c26351f}
+    .courier-live-map-frame{position:relative}
+    .courier-trail-banner{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:500;display:flex;align-items:center;gap:10px;max-width:calc(100% - 20px);padding:8px 10px 8px 14px;border-radius:999px;background:#292d38;color:#fff;font-size:12px;font-weight:700;box-shadow:0 6px 20px #0003}
+    .courier-trail-banner[hidden]{display:none}
+    .courier-trail-banner button{padding:5px 10px;border:0;border-radius:999px;background:#fff;color:#292d38;font-size:11px;font-weight:800;cursor:pointer}
+    .courier-trail-button{margin-top:8px;padding:6px 10px;border:1px solid var(--clm-red);border-radius:6px;background:#fff;color:var(--clm-red);font-size:12px;font-weight:800;cursor:pointer}
+    .courier-trail-button:hover,.courier-trail-button.is-active{background:var(--clm-red);color:#fff}
+    .courier-trail-stop{display:grid;place-items:center;width:22px;height:22px;border:3px solid #fff;border-radius:50%;color:#fff;font-size:10px;font-weight:900;box-shadow:0 2px 8px #0004}
+    .courier-trail-stop.start{background:#318b57}.courier-trail-stop.end{background:#851b1b}
     .courier-live-popup strong,.courier-live-popup span{display:block;margin:3px 0}
     .courier-live-popup span{color:#616b7a;font-size:12px}
     @media(max-width:900px){.courier-live-map-layout{grid-template-columns:minmax(0,1fr) 290px}}
@@ -108,6 +132,125 @@
             var className = 'courier-live-marker is-fresh' + (courier.status === 'available' ? '' : ' ' + courier.status);
             return L.divIcon({className: '', html: '<span class="' + className + '"></span>', iconSize: [28, 28], iconAnchor: [14, 14]});
         }
+
+        var trailLayer = null;
+        var activeTrailId = null;
+        var trailBanner = document.querySelector('[data-trail-banner]');
+        var trailTitle = document.querySelector('[data-trail-title]');
+        var historyList = document.querySelector('[data-history-list]');
+        var historyUrl = @json(route('courier-live-map.history'));
+        var courierHistoryUrl = @json(route('courier-live-map.history.courier', ['courier' => '__ID__']));
+
+        function timeLabel(iso) {
+            return iso ? new Date(iso).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}) : '—';
+        }
+
+        function distanceLabel(meters) {
+            return meters < 1000 ? meters + ' m' : (meters / 1000).toLocaleString('fr-FR', {maximumFractionDigits: 1}) + ' km';
+        }
+
+        function trailButton(courierId, courierName) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'courier-trail-button' + (String(activeTrailId) === String(courierId) ? ' is-active' : '');
+            button.textContent = 'Voir le trajet du jour';
+            button.addEventListener('click', function () { showTrail(courierId, courierName); });
+            return button;
+        }
+
+        function hideTrail() {
+            if (trailLayer) map.removeLayer(trailLayer);
+            trailLayer = null;
+            activeTrailId = null;
+            trailBanner.hidden = true;
+            document.querySelectorAll('.courier-trail-button.is-active').forEach(function (button) { button.classList.remove('is-active'); });
+        }
+
+        async function showTrail(courierId, courierName) {
+            hideTrail();
+            activeTrailId = courierId;
+            trailBanner.hidden = false;
+            trailTitle.textContent = 'Chargement du trajet de ' + courierName + '…';
+            try {
+                var response = await fetch(courierHistoryUrl.replace('__ID__', courierId), {headers: {'Accept':'application/json'}, credentials:'same-origin', cache:'no-store'});
+                if (!response.ok) throw new Error('Trajet indisponible.');
+                var data = await response.json();
+                if (activeTrailId !== courierId) return;
+                var points = (data.points || []).map(function (point) { return [point.latitude, point.longitude]; });
+                if (!points.length) {
+                    trailTitle.textContent = courierName + ' : aucun déplacement enregistré aujourd’hui.';
+                    return;
+                }
+                var first = data.points[0];
+                var last = data.points[data.points.length - 1];
+                trailLayer = L.layerGroup([
+                    L.polyline(points, {color: '#851b1b', weight: 4, opacity: .8, dashArray: '8 6'}),
+                    L.marker(points[0], {icon: L.divIcon({className: '', html: '<span class="courier-trail-stop start">D</span>', iconSize: [22, 22], iconAnchor: [11, 11]})})
+                        .bindTooltip('Départ à ' + timeLabel(first.recorded_at)),
+                    L.marker(points[points.length - 1], {icon: L.divIcon({className: '', html: '<span class="courier-trail-stop end">F</span>', iconSize: [22, 22], iconAnchor: [11, 11]})})
+                        .bindTooltip('Dernière position à ' + timeLabel(last.recorded_at))
+                ]).addTo(map);
+                if (points.length === 1) map.setView(points[0], 15);
+                else map.fitBounds(points, {padding: [40, 40], maxZoom: 16});
+                trailTitle.textContent = courierName + ' · ' + timeLabel(first.recorded_at) + ' → ' + timeLabel(last.recorded_at) + ' · ' + distanceLabel(data.distance_meters || 0) + ' parcourus';
+                document.querySelectorAll('.courier-trail-button').forEach(function (button) { button.classList.remove('is-active'); });
+            } catch (error) {
+                trailTitle.textContent = error.message || 'Trajet indisponible.';
+            }
+        }
+
+        document.querySelector('[data-trail-hide]').addEventListener('click', hideTrail);
+
+        async function loadHistory() {
+            try {
+                var response = await fetch(historyUrl, {headers: {'Accept':'application/json'}, credentials:'same-origin', cache:'no-store'});
+                if (!response.ok) throw new Error('Historique indisponible.');
+                var data = await response.json();
+                historyList.replaceChildren();
+                if (!data.couriers || !data.couriers.length) {
+                    var empty = document.createElement('div');
+                    empty.className = 'courier-live-map-empty';
+                    empty.textContent = 'Aucun trajet enregistré aujourd’hui.';
+                    historyList.append(empty);
+                    return;
+                }
+                data.couriers.forEach(function (courier) {
+                    var card = document.createElement('article');
+                    card.className = 'courier-live-map-card';
+                    var name = document.createElement('strong');
+                    name.textContent = courier.name;
+                    var start = document.createElement('span');
+                    start.textContent = 'Départ à ' + timeLabel(courier.first_at) + (courier.start_place ? ' · vers ' + courier.start_place : '');
+                    var end = document.createElement('span');
+                    end.className = 'courier-live-place';
+                    end.textContent = 'Dernière position à ' + timeLabel(courier.last_at) + (courier.end_place ? ' · vers ' + courier.end_place : '');
+                    var distance = document.createElement('small');
+                    distance.textContent = '≈ ' + distanceLabel(courier.distance_meters || 0) + ' parcourus';
+                    card.append(name, start, end, distance, trailButton(courier.id, courier.name));
+                    historyList.append(card);
+                });
+            } catch (error) {
+                historyList.replaceChildren();
+                var failed = document.createElement('div');
+                failed.className = 'courier-live-map-empty';
+                failed.textContent = error.message || 'Historique indisponible.';
+                historyList.append(failed);
+            }
+        }
+
+        document.querySelectorAll('[data-tab]').forEach(function (tab) {
+            tab.addEventListener('click', function () {
+                document.querySelectorAll('[data-tab]').forEach(function (other) {
+                    var selected = other === tab;
+                    other.classList.toggle('is-active', selected);
+                    other.setAttribute('aria-selected', selected ? 'true' : 'false');
+                });
+                document.querySelectorAll('[data-panel]').forEach(function (panel) {
+                    panel.hidden = panel.dataset.panel !== tab.dataset.tab;
+                });
+                if (tab.dataset.tab === 'history') loadHistory();
+            });
+        });
 
         function neighborhoodLabel(courier) {
             return courier.neighborhood
@@ -177,7 +320,7 @@
                 var place = document.createElement('span');
                 place.className = 'courier-live-place';
                 place.textContent = neighborhoodLabel(courier);
-                card.append(name, state, place, updated, currentLocation);
+                card.append(name, state, place, updated, currentLocation, trailButton(courier.id, courier.name));
                 if (courier.order && courier.order.address) {
                     var address = document.createElement('span');
                     address.textContent = 'Destination : ' + courier.order.address;

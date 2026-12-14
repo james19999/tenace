@@ -338,8 +338,11 @@ class LivreurController extends Controller
                     ->exists();
             abort_unless(($canHandleCountry || $canHandleWholesale)
                 && ($isAssignedToCourier || $isAvailableInCourierCountry || $isCourierCancellationRecord), 403);
+            // Le livreur doit prendre la commande avant de voir le numéro du client.
+            $hideCustomerPhone = ! $isAssignedToCourier;
         } else {
             $isCourierCancellationRecord = false;
+            $hideCustomerPhone = false;
         }
         $isPartnerPublicOrder = $Orders->partner_id && $Orders->public_tracking_token;
         $handoffConfirmed = ! ($isCourier && $isPartnerPublicOrder)
@@ -351,7 +354,7 @@ class LivreurController extends Controller
         $cancellationRequest = CourierOrderCancellationRequest::query()->where('order_id', $Orders->id)
             ->where('status', 'pending')->latest('id')->first();
 
-        return view('livreurs.livrablde_show', compact('Orders', 'handoffConfirmed', 'isPartnerPublicOrder', 'deliveryPayment', 'cancellationRequest', 'isCourierCancellationRecord'));
+        return view('livreurs.livrablde_show', compact('Orders', 'handoffConfirmed', 'isPartnerPublicOrder', 'deliveryPayment', 'cancellationRequest', 'isCourierCancellationRecord', 'hideCustomerPhone'));
     }
 
     public function updateOrderPayment(Request $request, string $id)

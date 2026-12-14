@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CourierLiveLocation;
+use App\Models\CourierLocationPoint;
 use App\Models\Orders\Order;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -84,6 +85,87 @@ class CourierLiveMapController extends Controller
             'updated_at' => now()->toIso8601String(),
             'freshness_minutes' => self::MAX_LOCATION_AGE_MINUTES,
         ])->header('Cache-Control', 'no-store, private');
+    }
+
+    /** Livreurs qui ont un trajet aujourd'hui (y compris ceux qui ne sont plus connectés). */
+    public function history(Request $request): JsonResponse
+    {
+        $this->authorizeViewer($request);
+        $since = now('Africa/Lome')->startOfDay()->utc();
+
+        $summaries = CourierLocationPoint::query()
+            ->where('recorded_at', '>=', $since)
+            ->selectRaw('courier_id, COUNT(*) as points, MIN(recorded_at) as first_at, MAX(recorded_at) as last_at')
+            ->groupBy('courier_id')
+            ->get()
+            ->keyBy('courier_id');
+
+        $names = User::query()->whereIn('id', $summaries->keys())->pluck('name', 'id');
+        $neighborhoods = new \App\Services\CourierNeighborhoodResolver();
+
+        $couriers = $summaries->map(function ($summary) use ($names, $since, $neighborhoods): array {
+            $trail = $this->trail((int) $summary->courier_id, $since);
+            $first = $trail->first();
+            $last = $trail->last();
+
+            return [
+                'id' => (int) $summary->courier_id,
+                'name' => (string) ($names[$summary->courier_id] ?? 'Livreur #'.$summary->courier_id),
+                'points' => (int) $summary->points,
+                'first_at' => $first?->recorded_at?->toIso8601String(),
+                'last_at' => $last?->recorded_at?->toIso8601String(),
+                'distance_meters' => $this->trailDistance($trail),
+                'start_place' => $first ? $neighborhoods->resolve($first->latitude, $first->longitude) : null,
+                'end_place' => $last ? $neighborhoods->resolve($last->latitude, $last->longitude) : null,
+            ];
+        })->sortByDesc('last_at')->values();
+
+        return response()->json(['couriers' => $couriers])->header('Cache-Control', 'no-store, private');
+    }
+
+    /** Trajet du jour d'un livreur, du départ à sa dernière position. */
+    public function courierHistory(Request $request, User $courier): JsonResponse
+    {
+        $this->authorizeViewer($request);
+        abort_unless($courier->user_type === User::ROLE_LIVREUR, 404);
+
+        $trail = $this->trail((int) $courier->id, now('Africa/Lome')->startOfDay()->utc());
+
+        return response()->json([
+            'courier' => ['id' => (int) $courier->id, 'name' => $courier->name],
+            'distance_meters' => $this->trailDistance($trail),
+            'points' => $trail->map(fn (CourierLocationPoint $point): array => [
+                'latitude' => $point->latitude,
+                'longitude' => $point->longitude,
+                'recorded_at' => $point->recorded_at?->toIso8601String(),
+            ])->values(),
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
+    private function trail(int $courierId, \Carbon\CarbonInterface $since)
+    {
+        return CourierLocationPoint::query()
+            ->where('courier_id', $courierId)
+            ->where('recorded_at', '>=', $since)
+            ->orderBy('recorded_at')
+            ->get(['latitude', 'longitude', 'recorded_at']);
+    }
+
+    private function trailDistance($trail): int
+    {
+        $total = 0.0;
+        $previous = null;
+        foreach ($trail as $point) {
+            if ($previous) {
+                $latDelta = deg2rad($point->latitude - $previous->latitude);
+                $lngDelta = deg2rad($point->longitude - $previous->longitude);
+                $a = sin($latDelta / 2) ** 2 + cos(deg2rad($previous->latitude)) * cos(deg2rad($point->latitude)) * sin($lngDelta / 2) ** 2;
+                $total += 2 * 6371000 * asin(min(1, sqrt($a)));
+            }
+            $previous = $point;
+        }
+
+        return (int) round($total);
     }
 
     private function authorizeViewer(Request $request): void
