@@ -158,6 +158,45 @@ class DailyShopPerformanceBonusService
             })->sum('total'));
     }
 
+    /**
+     * Past days with a recorded bonus for which the employee has not made a
+     * valid payout choice yet (no request, or a rejected/cancelled one).
+     */
+    public function employeeUnclaimedBonusDays(User $employee, CarbonInterface $today, int $lookbackDays = 60): Collection
+    {
+        $day = Carbon::parse($today)->toDateString();
+        $from = Carbon::parse($today)->subDays($lookbackDays)->toDateString();
+
+        return DB::table('employee_daily_shop_bonuses as b')
+            ->join('stock_locations as l', 'l.id', '=', 'b.shop_location_id')
+            ->where('b.employee_id', $employee->id)
+            ->where('b.bonus_date', '>=', $from)
+            ->where('b.bonus_date', '<', $day)
+            ->whereNotExists(function ($requests) use ($employee): void {
+                $requests->selectRaw('1')->from('employee_daily_bonus_requests as r')
+                    ->where('r.employee_id', $employee->id)
+                    ->whereColumn('r.bonus_date', 'b.bonus_date')
+                    ->whereNotIn('r.status', ['rejected', 'cancelled']);
+            })
+            ->groupBy('b.bonus_date')
+            ->havingRaw('SUM(b.bonus_amount) > 0')
+            ->orderByDesc('b.bonus_date')
+            ->get([
+                'b.bonus_date',
+                DB::raw('SUM(b.bonus_amount) as bonus_amount'),
+                DB::raw('GROUP_CONCAT(DISTINCT l.name ORDER BY l.name SEPARATOR ", ") as shops'),
+            ]);
+    }
+
+    /** Bonus already recorded for a closed day (no recalculation). */
+    public function employeeRecordedBonusForDay(User $employee, string $day): int
+    {
+        return (int) DB::table('employee_daily_shop_bonuses')
+            ->where('employee_id', $employee->id)
+            ->whereDate('bonus_date', $day)
+            ->sum('bonus_amount');
+    }
+
     public function isBigManager(User $employee): bool
     {
         $title = Str::lower(Str::ascii((string) $employee->employeeProfile?->job_title));

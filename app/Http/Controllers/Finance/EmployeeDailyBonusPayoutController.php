@@ -21,12 +21,26 @@ class EmployeeDailyBonusPayoutController extends Controller
     {
         $employee = $request->user();
         abort_unless(in_array($employee->user_type, [User::ROLE_MANAGER, User::ROLE_SECRETARY, User::ROLE_CALL_CENTER], true), 403);
-        $data = $request->validate(['payout_method' => ['required', 'in:cash,salary']]);
-        $today = now()->toDateString();
-        $snapshot = $bonuses->employeeSnapshot($employee, now());
-        $amount = (int) $snapshot['bonus'];
+        $data = $request->validate([
+            'payout_method' => ['required', 'in:cash,salary'],
+            'bonus_date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+        $currentDay = now()->toDateString();
+        $today = $data['bonus_date'] ?? $currentDay;
+        $isPastDay = $today !== $currentDay;
+        if ($today > $currentDay || $today < now()->subDays(60)->toDateString()) {
+            throw ValidationException::withMessages(['daily_bonus' => 'Cette date ne permet pas de réclamer une prime.']);
+        }
+        if ($isPastDay && $data['payout_method'] === 'salary' && $today < now()->startOfMonth()->toDateString()) {
+            throw ValidationException::withMessages(['daily_bonus' => 'Le salaire du mois concerné est clôturé : cette prime ne peut être réclamée qu’à la caisse générale.']);
+        }
+        $amount = $isPastDay
+            ? $bonuses->employeeRecordedBonusForDay($employee, $today)
+            : (int) $bonuses->employeeSnapshot($employee, now())['bonus'];
         if ($amount <= 0) {
-            throw ValidationException::withMessages(['daily_bonus' => 'Aucune prime n’est disponible pour aujourd’hui. La boutique doit d’abord atteindre son objectif.']);
+            throw ValidationException::withMessages(['daily_bonus' => $isPastDay
+                ? 'Aucune prime n’est enregistrée pour ce jour.'
+                : 'Aucune prime n’est disponible pour aujourd’hui. La boutique doit d’abord atteindre son objectif.']);
         }
 
         $cashier = null;
@@ -42,7 +56,7 @@ class EmployeeDailyBonusPayoutController extends Controller
             $existing = DB::table('employee_daily_bonus_requests')
                 ->where('employee_id', $employee->id)->where('bonus_date', $today)->lockForUpdate()->first();
             if ($existing && ! in_array($existing->status, ['rejected', 'cancelled'], true)) {
-                throw ValidationException::withMessages(['daily_bonus' => 'Un choix a déjà été enregistré pour la prime d’aujourd’hui.']);
+                throw ValidationException::withMessages(['daily_bonus' => 'Un choix a déjà été enregistré pour la prime de ce jour.']);
             }
 
             $now = now();
@@ -77,7 +91,7 @@ class EmployeeDailyBonusPayoutController extends Controller
             if ($cashier) {
                 $cashier->notify(new FinanceWorkflowNotification(
                     'Prime journalière à remettre',
-                    $employee->name.' réclame '.number_format($amount, 0, ',', ' ').' F CFA de prime de performance du '.now()->format('d/m/Y').'.',
+                    $employee->name.' réclame '.number_format($amount, 0, ',', ' ').' F CFA de prime de performance du '.\Carbon\Carbon::parse($today)->format('d/m/Y').'.',
                     route('employee-daily-bonuses.payouts.index'),
                     'payments',
                     ['bonus_request_id' => $requestId],
@@ -86,7 +100,7 @@ class EmployeeDailyBonusPayoutController extends Controller
         });
 
         return back()->with('success', $data['payout_method'] === 'salary'
-            ? 'La prime du jour a été ajoutée au salaire de ce mois.'
+            ? ($isPastDay ? 'La prime du '.\Carbon\Carbon::parse($today)->format('d/m/Y').' a été ajoutée au salaire de ce mois.' : 'La prime du jour a été ajoutée au salaire de ce mois.')
             : 'Ta demande a été envoyée au caissier général.');
     }
 

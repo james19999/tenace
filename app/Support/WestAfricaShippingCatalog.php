@@ -50,6 +50,10 @@ final class WestAfricaShippingCatalog
             'label' => 'République démocratique du Congo',
             'cities' => ['Kinshasa', 'Lubumbashi', 'Goma', 'Kisangani', 'Bukavu', 'Matadi'],
         ];
+        $countries['CM'] = [
+            'label' => 'Cameroun',
+            'cities' => ['Douala', 'Yaoundé', 'Bafoussam', 'Garoua', 'Bamenda', 'Maroua', 'Kribi', 'Limbé'],
+        ];
         $countries['GA'] = [
             'label' => 'Gabon',
             'cities' => ['Libreville', 'Port-Gentil', 'Franceville', 'Oyem', 'Moanda', 'Lambaréné'],

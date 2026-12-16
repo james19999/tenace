@@ -81,6 +81,7 @@ class EmployeePayrollController extends Controller
         $dailyShopBonusMonthTotal = 0;
         $dailyShopBonusRequest = null;
         $dailyShopBonusRequestHistory = collect();
+        $unclaimedDailyBonuses = collect();
         $dailySalaryBonusMonthTotal = 0;
         if ($activePage === 'payroll' && in_array($employee->user_type, [User::ROLE_MANAGER, User::ROLE_SECRETARY, User::ROLE_CALL_CENTER], true)) {
             $dailyBonusService = app(\App\Services\DailyShopPerformanceBonusService::class);
@@ -88,6 +89,7 @@ class EmployeePayrollController extends Controller
             $dailyShopPerformanceHistory = $dailyBonusService->employeeMonthHistory($employee, now());
             $dailyShopBonusMonthTotal = (int) $dailyShopPerformanceHistory->sum('bonus_amount');
             $dailyShopBonusRequest = DB::table('employee_daily_bonus_requests')->where('employee_id', $employee->id)->whereDate('bonus_date', now()->toDateString())->first();
+            $unclaimedDailyBonuses = $dailyBonusService->employeeUnclaimedBonusDays($employee, now());
             $dailyShopBonusRequestHistory = DB::table('employee_daily_bonus_requests as r')->leftJoin('users as h', 'h.id', '=', 'r.handled_by')->where('r.employee_id', $employee->id)->orderByDesc('r.bonus_date')->limit(60)->get(['r.*', 'h.name as handler_name']);
             $dailySalaryBonusMonthTotal = (int) DB::table('employee_daily_bonus_requests')->where('employee_id', $employee->id)->where('payout_method', 'salary')->where('status', 'added_to_salary')->whereBetween('bonus_date', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])->sum('amount');
         }
@@ -156,7 +158,7 @@ class EmployeePayrollController extends Controller
                 ->get(['r.id', 'r.amount', 'r.status', 'r.requested_at', 'r.handled_at', 'r.manager_note', 'w.week_start', 'w.week_end']);
         }
 
-        return view('employees.self-service', compact('employee', 'employeeShopLocation', 'profile', 'currentPeriod', 'currentSalesBonus', 'currentSalesBonusPaid', 'hasSalesBonus', 'periods', 'advanceRequests', 'personalLoans', 'purchaseRequests', 'purchaseSetting', 'availableForAdvance', 'activePage', 'canManagePurchases', 'canCreatePurchases', 'courierBonusWeek', 'courierBonusEstimate', 'courierPayoutOptions', 'courierPayoutHistory', 'dailyShopPerformance', 'dailyShopPerformanceHistory', 'dailyShopBonusMonthTotal', 'dailyShopBonusRequest', 'dailyShopBonusRequestHistory', 'dailySalaryBonusMonthTotal'));
+        return view('employees.self-service', compact('employee', 'employeeShopLocation', 'profile', 'currentPeriod', 'currentSalesBonus', 'currentSalesBonusPaid', 'hasSalesBonus', 'periods', 'advanceRequests', 'personalLoans', 'purchaseRequests', 'purchaseSetting', 'availableForAdvance', 'activePage', 'canManagePurchases', 'canCreatePurchases', 'courierBonusWeek', 'courierBonusEstimate', 'courierPayoutOptions', 'courierPayoutHistory', 'dailyShopPerformance', 'dailyShopPerformanceHistory', 'dailyShopBonusMonthTotal', 'dailyShopBonusRequest', 'dailyShopBonusRequestHistory', 'dailySalaryBonusMonthTotal', 'unclaimedDailyBonuses'));
     }
 
     public function requestOwnAdvance(Request $request, FinanceExpenseWorkflowService $workflow): RedirectResponse
