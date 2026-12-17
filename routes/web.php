@@ -116,6 +116,20 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/ouvrir', [\App\Http\Controllers\EmployeeMysteryBoxController::class, 'open'])->middleware('throttle:5,1')->name('open');
     });
 
+    // Récompenses de fin d'année : accès contrôlé par YearEndRewardService (DG + personnes mandatées).
+    Route::prefix('recompenses-fin-annee')->name('year-end-rewards.')->controller(\App\Http\Controllers\YearEndRewardController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/generer', 'generate')->name('generate');
+        Route::post('/attributions', 'store')->name('store');
+        Route::post('/valider-tout', 'validateAll')->name('validate-all');
+        Route::post('/parametres', 'settings')->name('settings');
+        Route::put('/{reward}', 'update')->whereNumber('reward')->name('update');
+        Route::post('/{reward}/valider', 'validateReward')->whereNumber('reward')->name('validate');
+        Route::post('/{reward}/remise/{element}', 'confirm')->whereNumber('reward')->whereIn('element', ['envelope', 'food', 'retreat'])->name('confirm');
+        Route::post('/{reward}/remise/{element}/annuler', 'revert')->whereNumber('reward')->whereIn('element', ['envelope', 'food', 'retreat'])->name('revert');
+        Route::delete('/{reward}', 'destroy')->whereNumber('reward')->name('destroy');
+    });
+
     Route::middleware(['role:ADMINUSER,MNG,SCR'])->prefix('livreurs/temps-reel')->name('courier-live-map.')->group(function () {
         Route::get('/', [\App\Http\Controllers\CourierLiveMapController::class, 'index'])->name('index');
         Route::get('/positions', [\App\Http\Controllers\CourierLiveMapController::class, 'positions'])->middleware('throttle:30,1')->name('positions');
@@ -198,6 +212,12 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/', [FinanceController::class, 'index'])->middleware('role:ADMINUSER,MNG,COMPTABLE,SCR,VDS,CSA,LVS,CALLCENTER,RCM')->name('dashboard');
         Route::get('/rapports', [FinanceReportController::class, 'index'])->middleware('role:ADMINUSER,COMPTABLE,CSA')->name('reports.index');
         Route::get('/rapports/export', [FinanceReportController::class, 'export'])->middleware('role:ADMINUSER,COMPTABLE,CSA')->name('reports.export');
+        Route::middleware('role:ADMINUSER,COMPTABLE')->controller(\App\Http\Controllers\Finance\ManagementReportController::class)->group(function () {
+            Route::get('/rapports/fiche-depenses', 'expenses')->name('management-reports.expenses');
+            Route::get('/rapports/fiche-depenses/export', 'exportExpenses')->middleware('throttle:20,1')->name('management-reports.expenses.export');
+            Route::get('/rapports/rapport-general', 'annual')->name('management-reports.annual');
+            Route::get('/rapports/rapport-general/export', 'exportAnnual')->middleware('throttle:20,1')->name('management-reports.annual.export');
+        });
         Route::get('/primes-responsables', [\App\Http\Controllers\Finance\EmployeeSalesBonusOverviewController::class, 'index'])->middleware('role:ADMINUSER')->name('responsible-bonuses.index');
         Route::get('/performance-boutiques', [\App\Http\Controllers\Finance\ShopDailyPerformanceController::class, 'index'])->middleware('role:ADMINUSER')->name('shop-daily-performance.index');
         Route::get('/resume-du-jour', [\App\Http\Controllers\Finance\DirectorDailySummaryController::class, 'index'])->middleware('role:ADMINUSER')->name('daily-summary.index');

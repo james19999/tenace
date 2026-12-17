@@ -12,6 +12,19 @@
             'year' => (string) $selectedYear,
             default => 'Période sélectionnée',
         };
+        $recipeTitle = match ($filterType) {
+            'day' => 'Recette du jour · '.$periodLabel,
+            'week' => 'Recette de la semaine · '.$periodLabel,
+            'month' => 'Recette du mois de '.$periodLabel,
+            'year' => 'Recette de l’année '.$selectedYear,
+            default => 'Recette de la période',
+        };
+        $canSeeAnnualReport = in_array(auth()->user()?->user_type, ['ADMINUSER', 'COMPTABLE'], true);
+        $annualYear = $filterType === 'year' ? (int) $selectedYear : (int) \Illuminate\Support\Carbon::parse(match ($filterType) {
+            'day' => $selectedDay ?: now()->toDateString(),
+            'month' => ($selectedMonth ?: now()->format('Y-m')).'-01',
+            default => now()->toDateString(),
+        })->year;
     @endphp
 
     <style>
@@ -54,6 +67,10 @@
         .audit-pagination .pagination{margin:0;flex-wrap:wrap;gap:4px}.audit-pagination .page-link{border-radius:7px!important;color:var(--audit-red);border-color:#e6e7eb}
         .audit-pagination .page-item.active .page-link{background:var(--audit-red);border-color:var(--audit-red);color:#fff}
         .audit-print-only{display:none}
+        .audit-hero-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+        .audit-annual-link{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:43px;padding:9px 15px;border:1px solid #8c1d1b;border-radius:10px;background:#8c1d1b;color:#fff;font-weight:750;text-decoration:none}
+        .product-audit-page a.audit-annual-link,.product-audit-page a.audit-annual-link:hover{color:#fff!important;text-decoration:none}.audit-annual-link:hover{filter:brightness(1.08)}
+        @media(max-width:575px){.audit-hero-actions{margin-top:12px;justify-content:stretch}.audit-hero-actions>*{flex:1 1 100%}}
         .audit-print-header{display:none}
         .audit-print-summary{display:none}
         @media(max-width:991px){.audit-shell{padding:0 14px}.audit-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.audit-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -115,7 +132,12 @@
                 <h1>Audit des ventes produits</h1>
                 <p>Analyse les ventes boutique, grossiste ou les deux canaux sur la période choisie.</p>
             </div>
-            <button type="button" onclick="window.print()" class="audit-print no-print"><span class="material-icons" aria-hidden="true">print</span>Imprimer le rapport</button>
+            <div class="audit-hero-actions no-print">
+                <button type="button" onclick="window.print()" class="audit-print no-print"><span class="material-icons" aria-hidden="true">print</span>Imprimer {{ $filterType === 'year' ? 'la recette de l’année '.$selectedYear : 'le rapport' }}</button>
+                @if($canSeeAnnualReport)
+                    <a href="{{ route('finance.management-reports.annual', ['year' => $annualYear, 'channel' => $saleChannel]) }}" class="audit-annual-link"><span class="material-icons" aria-hidden="true">insights</span>Rapport général de l’année {{ $annualYear }}</a>
+                @endif
+            </div>
         </div>
 
         <section class="audit-card audit-filters-card no-print" aria-labelledby="audit-filters-title">
@@ -159,9 +181,9 @@
         <div id="printArea" class="audit-report-content">
             <div class="audit-print-header">
                 <div>
-                    <p class="audit-print-brand">TENACOS · GESTION COMMERCIALE</p>
-                    <h1>Rapport d’audit des ventes</h1>
-                    <p class="audit-print-description">{{ $salesChannelLabel }} · commandes livrées, regroupées par produit.</p>
+                    <p class="audit-print-brand">TENACE TOGO · AUDIT DES VENTES</p>
+                    <h1>{{ $recipeTitle }}</h1>
+                    <p class="audit-print-description">Audit des ventes · {{ $salesChannelLabel }} · commandes livrées, regroupées par produit.</p>
                 </div>
                 <div class="audit-print-meta">
                     <span><strong>Canal :</strong> {{ $salesChannelLabel }}</span>

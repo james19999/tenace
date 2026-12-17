@@ -50,7 +50,7 @@
     @if ($isCourierViewer)
         <a class="rk-mystery" href="{{ route('employee-mystery-box.index') }}">
             <span class="rk-mystery-gift material-icons" aria-hidden="true">redeem</span>
-            <span class="rk-mystery-copy"><small>31 DÉCEMBRE · ÉDITION 2026 → 2027</small><strong>Ta boîte mystère t’attend</strong><span>La Direction a préparé une surprise pour chaque livreur. Découvre le compte à rebours.</span></span>
+            <span class="rk-mystery-copy"><small>MA BOÎTE MYSTÈRE — RÉCOMPENSES 2026</small><strong>Ta récompense de fin d’année t’attend</strong><span>La Direction Générale a préparé une récompense pour chaque livreur actif. Découvre-la dans ta boîte mystère.</span></span>
             <span class="rk-mystery-cta">Découvrir <span class="material-icons" aria-hidden="true">arrow_forward</span></span>
         </a>
     @endif

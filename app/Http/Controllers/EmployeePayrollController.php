@@ -93,6 +93,10 @@ class EmployeePayrollController extends Controller
             $dailyShopBonusRequestHistory = DB::table('employee_daily_bonus_requests as r')->leftJoin('users as h', 'h.id', '=', 'r.handled_by')->where('r.employee_id', $employee->id)->orderByDesc('r.bonus_date')->limit(60)->get(['r.*', 'h.name as handler_name']);
             $dailySalaryBonusMonthTotal = (int) DB::table('employee_daily_bonus_requests')->where('employee_id', $employee->id)->where('payout_method', 'salary')->where('status', 'added_to_salary')->whereBetween('bonus_date', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])->sum('amount');
         }
+        if ($currentPeriod && ! $currentPeriod->period_start->isSameMonth(now())) {
+            // January unlocked early: December daily bonuses stay on December and are carried forward.
+            $dailySalaryBonusMonthTotal = $this->dailySalaryBonusAmount($currentPeriod);
+        }
         if ($currentPeriod) {
             $currentPeriod->setAttribute('daily_performance_bonus_amount', $dailySalaryBonusMonthTotal);
         }
@@ -570,12 +574,13 @@ class EmployeePayrollController extends Controller
             return null;
         }
 
-        $periodStart = now()->startOfMonth();
+        $periodStart = app(\App\Services\YearEndRewardService::class)->currentSalaryPeriodStart();
+        $unlockedEarly = $periodStart->greaterThan(now());
         if ($periodStart->lt($profile->salary_effective_from->copy()->startOfMonth())) {
             return null;
         }
 
-        return DB::transaction(function () use ($employee, $profile, $periodStart): EmployeePayrollPeriod {
+        return DB::transaction(function () use ($employee, $profile, $periodStart, $unlockedEarly): EmployeePayrollPeriod {
             User::query()->lockForUpdate()->findOrFail($employee->id);
 
             $period = EmployeePayrollPeriod::query()
@@ -646,7 +651,7 @@ class EmployeePayrollController extends Controller
             $salesBonusService->refreshPeriod($period);
 
             $wasMadeAvailable = ! $period->available_at;
-            $period->available_at ??= $periodStart;
+            $period->available_at ??= $unlockedEarly ? now() : $periodStart;
             $period->save();
 
             if ($wasCreated || $wasMadeAvailable || ! $carryForwardWasProcessed || $newlyCarriedForward > 0) {
@@ -662,7 +667,9 @@ class EmployeePayrollController extends Controller
                         'carry_forward_in' => $period->carry_forward_in,
                         'available_at' => $period->available_at->toDateTimeString(),
                     ],
-                    'reason' => 'Salaire rendu visible automatiquement au début du mois, avec report du solde salarial non retiré.',
+                    'reason' => $unlockedEarly
+                        ? 'Salaire de '.$periodStart->translatedFormat('F Y').' débloqué exceptionnellement à l’ouverture des boîtes mystère, avec report du solde salarial non retiré.'
+                        : 'Salaire rendu visible automatiquement au début du mois, avec report du solde salarial non retiré.',
                     'user_id' => $employee->id,
                     'created_at' => now(),
                 ]);

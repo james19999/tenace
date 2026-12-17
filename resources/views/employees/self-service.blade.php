@@ -13,8 +13,8 @@
             <span class="ess-mystery-gift" aria-hidden="true">
                 <svg viewBox="0 0 64 64"><defs><linearGradient id="essGiftBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c13a33"/><stop offset="1" stop-color="#6d1113"/></linearGradient><linearGradient id="essGiftGold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b8893f"/><stop offset=".5" stop-color="#f7dc9a"/><stop offset="1" stop-color="#b8893f"/></linearGradient></defs><rect x="12" y="30" width="40" height="27" rx="2" fill="url(#essGiftBody)"/><rect x="9" y="22" width="46" height="10" rx="2" fill="url(#essGiftBody)"/><rect x="29" y="22" width="6" height="35" fill="url(#essGiftGold)"/><path d="M32 22C26 11 15 13 19 20c2 3 8 3 13 2zM32 22c6-11 17-9 13-2-2 3-8 3-13 2z" fill="url(#essGiftGold)"/><circle cx="32" cy="21.5" r="3" fill="#f7dc9a"/></svg>
             </span>
-            <span class="ess-mystery-copy"><small>31 DÉCEMBRE · ÉDITION 2026 → 2027</small><strong>Une surprise t’attend dans la <em>boîte mystère</em></strong><span>La Direction a préparé une attention pour toute l’équipe. Découvre le compte à rebours.</span></span>
-            <span class="ess-mystery-cta">Découvrir <span class="material-icons" aria-hidden="true">arrow_forward</span></span>
+            <span class="ess-mystery-copy"><small>MA BOÎTE MYSTÈRE — RÉCOMPENSES DE FIN D’ANNÉE 2026</small><strong>Ta récompense t’attend dans la <em>boîte mystère</em></strong><span>Enveloppe, vivres, congés ou retraite stratégique : découvre les avantages que la Direction Générale t’a attribués.</span></span>
+            <span class="ess-mystery-cta">Découvrir ma récompense <span class="material-icons" aria-hidden="true">arrow_forward</span></span>
         </a>
         <style>
         .ess-mystery-teaser{position:relative;isolation:isolate;display:flex;align-items:center;gap:18px;overflow:hidden;margin:0 0 16px;padding:18px 22px;border:1px solid #d6ae6355;border-radius:16px;background:radial-gradient(ellipse at 12% 50%,#5a1816 0,#2a0b0c 55%,#170708 100%);color:#fff;text-decoration:none!important;box-shadow:0 14px 34px #3a0d0c40;transition:transform .25s,box-shadow .25s}
@@ -57,7 +57,7 @@
                 @if($profile->monthly_salary)
                 <br>
                 @if($profile->salary_effective_from)
-                    Salaire mensuel contractuel : {{ number_format($profile->monthly_salary,0,',',' ') }} F CFA. Le salaire est disponible dès le début du mois.
+                    Salaire mensuel contractuel : {{ number_format($profile->monthly_salary,0,',',' ') }} F CFA. @if($currentPeriod && $currentPeriod->period_start->greaterThan(now()))<strong>Exceptionnellement, ton salaire de {{ $currentPeriod->period_start->translatedFormat('F Y') }} est débloqué dès l’ouverture des boîtes mystère.</strong> Le solde de décembre non retiré y est reporté. @else Le salaire est disponible dès le début du mois. @endif
                 @else
                     Demande à l’administration de renseigner ton salaire.
                 @endif
@@ -186,7 +186,7 @@
     <section class="ess-card ess-request-card" id="ess-new-advance"><div class="ess-card-head"><span class="ess-section-icon material-icons" aria-hidden="true">request_quote</span><div><span class="ess-section-kicker">BESOIN D’ARGENT</span><h2>Demander une avance ou un prêt</h2><p>Choisis le type de demande et indique le montant. La Direction te répondra ici.</p></div></div>
         <form class="ess-request-form" method="POST" action="{{ route('employees.self-service.advances.store') }}" onsubmit="const b=this.querySelector('button:not([type]),button[type=submit]');if(b){b.disabled=true}return true">@csrf<input type="hidden" name="submission_key" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
             <label>Type de demande<select class="form-control" name="advance_type" id="ess-advance-type" required><option value="salary_advance">Avance sur salaire</option><option value="loan">Prêt à rembourser séparément</option></select></label>
-            <label>Montant demandé (F CFA)<input class="form-control" id="ess-advance-amount" data-salary-max="{{ $availableForAdvance }}" type="number" name="amount" min="1" max="{{ $availableForAdvance ?: '' }}" step="1" required><small id="ess-advance-cap">@if($profile->monthly_salary && $profile->salary_effective_from)Maximum sur salaire : {{ number_format($availableForAdvance,0,',',' ') }} F CFA.@elseLe salaire n’est pas encore renseigné ; une avance sur salaire ne pourra pas être demandée.@endif</small></label>
+            <label>Montant demandé (F CFA)<input class="form-control" id="ess-advance-amount" data-salary-max="{{ $availableForAdvance }}" type="number" name="amount" min="1" max="{{ $availableForAdvance ?: '' }}" step="1" required><small id="ess-advance-cap">@if($profile->monthly_salary && $profile->salary_effective_from)Maximum sur salaire : {{ number_format($availableForAdvance,0,',',' ') }} F CFA.@else Le salaire n’est pas encore renseigné ; une avance sur salaire ne pourra pas être demandée.@endif</small></label>
             <label>Motif<textarea class="form-control" name="reason" rows="3" maxlength="2000" required placeholder="Explique brièvement le motif de ta demande"></textarea></label>
             <button class="btn btn-primary">Envoyer ma demande</button>
         </form>

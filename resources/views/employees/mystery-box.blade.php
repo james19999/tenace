@@ -70,14 +70,19 @@
             <div class="mystery-reveal" data-mystery-reveal @if(!$openedAt && !session('mystery_box_just_opened')) hidden @endif>
                 <span class="mystery-reveal-icon material-icons" aria-hidden="true">celebration</span>
                 <strong>Bonne année {{ $campaignYear + 1 }}, {{ $employee->name }} !</strong>
-                <p>Ta boîte est ouverte. La Direction te dévoilera très bientôt le contenu de ta surprise.</p>
+                @if($reward)
+                    <p>Ta boîte est ouverte : découvre ci-dessous la récompense que la Direction Générale t’a attribuée.</p>
+                    <a class="mystery-reveal-link" href="#ma-recompense">Voir ma récompense <span class="material-icons" aria-hidden="true">south</span></a>
+                @else
+                    <p>Ta boîte est ouverte. La Direction Générale finalise ta récompense : elle apparaîtra ici dès qu’elle sera enregistrée.</p>
+                @endif
                 <small>Ouverte le {{ $openedAt ? \Carbon\Carbon::parse($openedAt)->timezone('Africa/Lome')->format('d/m/Y à H:i') : '31/12/'.$campaignYear }}</small>
             </div>
         </div>
 
         @if(!$openedAt && !$isOpen)
             <div class="mystery-panel" data-countdown>
-                <div class="mystery-panel-head"><span class="material-icons" aria-hidden="true">lock_clock</span><div><strong>Ouverture le 31 décembre {{ $campaignYear }}</strong><span>La boîte reste scellée jusque-là. Reviens faire tourner l’année et découvrir ta surprise.</span></div></div>
+                <div class="mystery-panel-head"><span class="material-icons" aria-hidden="true">lock_clock</span><div><strong>Ouverture le {{ $releaseAt->translatedFormat('j F Y') }}{{ $releaseAt->format('H:i') !== '00:00' ? ' à '.$releaseAt->format('H:i') : '' }}</strong><span>La boîte reste scellée jusque-là. Reviens faire tourner l’année et découvrir ta surprise.</span></div></div>
                 <div class="mystery-countdown" aria-label="Temps restant">
                     <div><b data-days>--</b><span>jours</span></div>
                     <div><b data-hours>--</b><span>heures</span></div>
@@ -87,13 +92,17 @@
             </div>
         @elseif(!$openedAt)
             <div class="mystery-panel is-ready" data-open-panel>
-                <div class="mystery-panel-head"><span class="material-icons" aria-hidden="true">redeem</span><div><strong>Le moment est arrivé.</strong><span>Fais tourner l’année et ouvre ta boîte mystère.</span></div></div>
-                <form method="POST" action="{{ route('employee-mystery-box.open') }}">@csrf<button type="submit" class="mystery-open-button"><span class="material-icons" aria-hidden="true">redeem</span>Ouvrir ma boîte</button></form>
+                <div class="mystery-panel-head"><span class="material-icons" aria-hidden="true">redeem</span><div><strong>Le moment est arrivé.</strong><span>Ouvre ta boîte mystère et découvre ta récompense de fin d’année.</span></div></div>
+                <form method="POST" action="{{ route('employee-mystery-box.open') }}">@csrf<button type="submit" class="mystery-open-button"><span class="material-icons" aria-hidden="true">redeem</span>Découvrir ma récompense</button></form>
             </div>
         @endif
 
         <div class="mystery-footnote"><span class="material-icons" aria-hidden="true">auto_awesome</span>Chaque membre de l’équipe ouvre sa boîte une seule fois.</div>
     </section>
+
+    @if($openedAt)
+        @include('employees.partials.year-end-reward-sheet')
+    @endif
 </main>
 
 <style>
@@ -159,6 +168,7 @@
 .mystery-reveal strong{font-family:Georgia,'Times New Roman',serif;font-size:22px}
 .mystery-reveal p{margin:0;color:#f3e6e2b3;font-size:14px;line-height:1.55}
 .mystery-reveal small{color:var(--mg-gold);font-weight:700}
+.mystery-reveal-link{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:9px 18px;border-radius:999px;background:linear-gradient(115deg,#c99a4c,#fbe7b0 50%,#c99a4c);color:#3a0d0c;font-weight:850;font-size:13.5px;text-decoration:none}.mystery-reveal-link:hover{color:#3a0d0c;filter:brightness(1.05)}.mystery-reveal-link .material-icons{font-size:18px}
 
 .mystery-panel{position:relative;z-index:3;display:flex;align-items:center;gap:18px;max-width:820px;margin:22px auto 0;padding:18px 20px;border:1px solid #d6ae6340;border-radius:18px;background:linear-gradient(160deg,#ffffff10,#ffffff05);backdrop-filter:blur(8px)}
 .mystery-panel-head{display:flex;align-items:center;gap:13px;flex:1;min-width:0}

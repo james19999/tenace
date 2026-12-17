@@ -91,6 +91,9 @@
 
             @if(in_array(Auth::user()->user_type, ['ADMINUSER', 'MNG', 'SCR', 'VDS', 'CSA', 'LVS', 'CALLCENTER', 'COMPTABLE', 'RCM', 'GRO', 'INFO', 'INFOGRAPHISTE', 'VIDEASTE'], true))
                 <li><a href="{{ route('employees.self-service') }}" class="{{ $active('employees.self-service') }}"><span class="icon material-icons">badge</span><span class="text">Mon espace personnel</span></a></li>
+                @if(app(\App\Services\YearEndRewardService::class)->canView(Auth::user()))
+                    <li><a href="{{ route('year-end-rewards.index') }}" class="{{ $active('year-end-rewards.*') }}"><span class="icon material-icons">redeem</span><span class="text">Récompenses fin d’année</span></a></li>
+                @endif
                 @if($showEquipmentPurchases)
                     <li><a href="{{ route('employees.self-service.purchases.index') }}" class="{{ $active('employees.self-service.purchases.*') }}"><span class="icon material-icons">shopping_bag</span><span class="text">Achats de matériel</span></a></li>
                 @endif
@@ -162,6 +165,8 @@
                         <li><a href="{{ route('finance.compartments.index') }}" class="{{ $active('finance.compartments.*') }}"><span class="icon material-icons">pie_chart</span><span class="text">Répartition des fonds</span></a></li>
                         <li><a href="{{ route('finance.director-wallet.index') }}" class="{{ $active('finance.director-wallet.*') }}"><span class="icon material-icons">account_balance_wallet</span><span class="text">Portefeuille du DG</span></a></li>
                         <li><a href="{{ route('finance.reports.index') }}" class="{{ $active('finance.reports.*') }}"><span class="icon material-icons">description</span><span class="text">Rapports et exports</span></a></li>
+                        <li><a href="{{ route('finance.management-reports.expenses') }}" class="{{ $active('finance.management-reports.expenses*') }}"><span class="icon material-icons">receipt_long</span><span class="text">Fiche globale des dépenses</span></a></li>
+                        <li><a href="{{ route('finance.management-reports.annual') }}" class="{{ $active('finance.management-reports.annual*') }}"><span class="icon material-icons">insights</span><span class="text">Rapport général annuel</span></a></li>
                         <li><a href="{{ route('finance.profitability.index') }}" class="{{ $active('finance.profitability.*') }}"><span class="icon material-icons">query_stats</span><span class="text">Rentabilité</span></a></li>
                         <li><a href="{{ route('finance.audit.index') }}" class="{{ $active('finance.audit.*') }}"><span class="icon material-icons">fact_check</span><span class="text">Journal d’audit</span></a></li>
                     </ul>
@@ -761,6 +766,8 @@
                         <li><a href="{{ route('finance.management.index') }}" class="{{ $active('finance.management.*') }}"><span class="icon material-icons">manage_accounts</span><span class="text">Suivi financier avancé</span></a></li>
                         <li><a href="{{ route('finance.compartments.index') }}" class="{{ $active('finance.compartments.*') }}"><span class="icon material-icons">pie_chart</span><span class="text">Répartition des fonds</span></a></li>
                         <li><a href="{{ route('finance.reports.index') }}" class="{{ $active('finance.reports.*') }}"><span class="icon material-icons">description</span><span class="text">Rapports et exports</span></a></li>
+                        <li><a href="{{ route('finance.management-reports.expenses') }}" class="{{ $active('finance.management-reports.expenses*') }}"><span class="icon material-icons">receipt_long</span><span class="text">Fiche globale des dépenses</span></a></li>
+                        <li><a href="{{ route('finance.management-reports.annual') }}" class="{{ $active('finance.management-reports.annual*') }}"><span class="icon material-icons">insights</span><span class="text">Rapport général annuel</span></a></li>
                         <li><a href="{{ route('finance.profitability.index') }}" class="{{ $active('finance.profitability.*') }}"><span class="icon material-icons">query_stats</span><span class="text">Rentabilité</span></a></li>
                         <li><a href="{{ route('finance.audit.index') }}" class="{{ $active('finance.audit.*') }}"><span class="icon material-icons">fact_check</span><span class="text">Journal d’audit</span></a></li>
                     </ul>

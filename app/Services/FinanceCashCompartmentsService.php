@@ -16,6 +16,11 @@ class FinanceCashCompartmentsService
     public function recordMovement(FinanceCashMovement $movement, ?string $compartmentKey = null): void
     {
         if ($movement->to_custody === 'general_cash' && $movement->from_custody !== 'general_cash') {
+            if ($movement->movement_type === \App\Services\YearEndRewardService::LEDGER_RETURN_TYPE) {
+                // A cancelled year-end envelope goes back to the compartment it was paid from.
+                $this->creditCompartment($movement, $compartmentKey ?: 'exploitation');
+                return;
+            }
             $this->allocateReceipt($movement);
             return;
         }
@@ -118,6 +123,28 @@ class FinanceCashCompartmentsService
         $spent = (int) FinanceCashCompartmentEntry::query()->where('entry_type', 'expense')->sum('amount');
         $allocated = (int) FinanceCashCompartmentEntry::query()->where('entry_type', 'allocation')->sum('amount');
         return max(0, $ledger->balance('general_cash') - ($allocated - $spent));
+    }
+
+    private function creditCompartment(FinanceCashMovement $movement, string $key): void
+    {
+        $compartment = FinanceCashCompartment::query()->where('key', $key)->first();
+        if (! $compartment) {
+            $this->allocateReceipt($movement);
+            return;
+        }
+
+        FinanceCashCompartmentEntry::query()->firstOrCreate(
+            ['source_key' => 'movement:'.$movement->id.':allocation:'.$compartment->id],
+            [
+                'compartment_id' => $compartment->id,
+                'cash_movement_id' => $movement->id,
+                'entry_type' => 'allocation',
+                'amount' => $movement->amount,
+                'description' => $movement->description,
+                'occurred_at' => $movement->occurred_at,
+                'created_by' => $movement->created_by,
+            ]
+        );
     }
 
     private function allocateReceipt(FinanceCashMovement $movement): void

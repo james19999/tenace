@@ -45,6 +45,7 @@ class FinanceDisplayLabels
             'cash_count_overage' => 'Excédent de caisse confirmé',
             'cash_shortage_approved' => 'Manque de caisse validé',
             'transit_shortage_approved' => 'Écart de transit validé',
+            'year_end_reward_envelope_return' => 'Retour d’enveloppe de fin d’année',
             null, '' => 'Opération',
             default => self::humanize($value),
         };
@@ -142,6 +143,8 @@ class FinanceDisplayLabels
             'remittances' => 'Remises boutiques',
             'expenses' => 'Dépenses',
             'suppliers' => 'Factures fournisseurs',
+            'expenses_global' => 'Fiche globale des dépenses',
+            'annual_general' => 'Rapport général de l’année',
             null, '' => 'Rapport',
             default => self::humanize($value),
         };

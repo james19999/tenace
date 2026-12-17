@@ -2,7 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
+use App\Services\YearEndRewardService;
+use App\Support\YearEndRewardCatalog as Catalog;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,39 +12,48 @@ use Illuminate\View\View;
 
 class EmployeeMysteryBoxController extends Controller
 {
-    private const CAMPAIGN_YEAR = 2026;
-    private const TIMEZONE = 'Africa/Lome';
+    public function __construct(private YearEndRewardService $rewards)
+    {
+    }
 
     public function index(Request $request): View
     {
         $employee = $request->user();
-        $releaseAt = CarbonImmutable::create(self::CAMPAIGN_YEAR, 12, 31, 0, 0, 0, self::TIMEZONE);
-        $now = CarbonImmutable::now(self::TIMEZONE);
+        $releaseAt = $this->rewards->revealAt();
+        $now = CarbonImmutable::now(Catalog::TIMEZONE);
         $openedAt = DB::table('employee_mystery_box_opens')
             ->where('employee_id', $employee->id)
-            ->where('campaign_year', self::CAMPAIGN_YEAR)
+            ->where('campaign_year', Catalog::YEAR)
             ->value('opened_at');
+
+        // Each member only ever sees their own reward, read-only.
+        $reward = $openedAt ? $this->rewards->rewardFor($employee) : null;
 
         return view('employees.mystery-box', [
             'employee' => $employee,
-            'campaignYear' => self::CAMPAIGN_YEAR,
+            'campaignYear' => Catalog::YEAR,
             'releaseAt' => $releaseAt,
             'isOpen' => $now->greaterThanOrEqualTo($releaseAt),
             'openedAt' => $openedAt,
+            'reward' => $reward,
+            'rewardElements' => $reward ? $this->rewards->elements($reward) : [],
+            'categoryLabel' => $reward ? Catalog::label($reward->category) : null,
+            'calendar' => Catalog::calendar(),
+            'retreatProgram' => Catalog::retreatProgram(),
+            'practicalInfo' => $this->rewards->settings()->practical_info,
         ]);
     }
 
     public function open(Request $request): RedirectResponse
     {
-        $releaseAt = CarbonImmutable::create(self::CAMPAIGN_YEAR, 12, 31, 0, 0, 0, self::TIMEZONE);
-        if (CarbonImmutable::now(self::TIMEZONE)->lessThan($releaseAt)) {
-            return back()->with('error', 'La boîte mystère est encore scellée. Elle pourra être ouverte le 31 décembre.');
+        if (CarbonImmutable::now(Catalog::TIMEZONE)->lessThan($this->rewards->revealAt())) {
+            return back()->with('error', 'La boîte mystère est encore scellée. Elle pourra être ouverte le '.$this->rewards->revealAt()->format('d/m/Y à H:i').'.');
         }
 
         $now = now();
         $inserted = DB::table('employee_mystery_box_opens')->insertOrIgnore([
             'employee_id' => $request->user()->id,
-            'campaign_year' => self::CAMPAIGN_YEAR,
+            'campaign_year' => Catalog::YEAR,
             'opened_at' => $now,
             'created_at' => $now,
             'updated_at' => $now,
@@ -53,6 +63,6 @@ class EmployeeMysteryBoxController extends Controller
             return redirect()->route('employee-mystery-box.index')->with('mystery_box_just_opened', true);
         }
 
-        return redirect()->route('employee-mystery-box.index')->with('info', 'Tu as déjà ouvert ta boîte mystère pour 2026.');
+        return redirect()->route('employee-mystery-box.index')->with('info', 'Tu as déjà ouvert ta boîte mystère pour '.Catalog::YEAR.'.');
     }
 }
