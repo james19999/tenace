@@ -319,8 +319,8 @@ class ManagementReportController extends Controller
 
     private function logoDataUri(): ?string
     {
-        $path = public_path('assets/images/report-logo.png');
+        $path = public_path('assets/images/report-logo.jpg');
 
-        return is_file($path) ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($path)) : null;
+        return is_file($path) ? 'data:image/jpeg;base64,'.base64_encode((string) file_get_contents($path)) : null;
     }
 }
