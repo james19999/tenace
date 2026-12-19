@@ -441,6 +441,61 @@ class YearEndRewardService
         return $elements;
     }
 
+    /**
+     * Managers have no envelope: their reward is the sales bonus already earned.
+     * Lists every month of sales bonus (from the start of the scheme) and the daily
+     * performance bonuses of the campaign year, so the employee sees what they got.
+     *
+     * @return null|array{months: list<array{month: CarbonImmutable, sales_count: int, sales_total: int, amount: int}>, sales_bonus_total: int, daily_bonus_total: int, daily_bonus_count: int, total: int}
+     */
+    public function bonusSummary(User $employee, YearEndReward $reward): ?array
+    {
+        if (! in_array($reward->category, [Catalog::SHOP_MANAGER, Catalog::BIG_MANAGER], true)) {
+            return null;
+        }
+
+        $bonuses = app(EmployeeSalesBonusService::class);
+        $year = $this->year();
+        $start = CarbonImmutable::parse(EmployeeSalesBonusService::BONUS_START_DATE)->startOfMonth();
+        $last = CarbonImmutable::create($year, 12, 1)->min(CarbonImmutable::now()->startOfMonth());
+        $months = [];
+        try {
+            for ($month = $start; $month->lte($last); $month = $month->addMonth()) {
+                $calculation = $bonuses->calculate($employee, $month);
+                $months[] = [
+                    'month' => $month,
+                    'sales_count' => (int) $calculation['sales_count'],
+                    'sales_total' => (int) $calculation['sales_total'],
+                    'amount' => (int) $calculation['amount'],
+                ];
+            }
+        } catch (\Illuminate\Database\QueryException) {
+            $months = [];
+        }
+
+        $daily = ['total' => 0, 'count' => 0];
+        try {
+            $row = DB::table('employee_daily_bonus_requests')
+                ->where('employee_id', $employee->id)
+                ->whereIn('status', ['paid', 'added_to_salary'])
+                ->whereBetween('bonus_date', [$year.'-01-01', $year.'-12-31'])
+                ->selectRaw('COALESCE(SUM(amount), 0) as total, COUNT(*) as count')
+                ->first();
+            $daily = ['total' => (int) $row->total, 'count' => (int) $row->count];
+        } catch (\Illuminate\Database\QueryException) {
+        }
+
+        $salesTotal = (int) array_sum(array_column($months, 'amount'));
+
+        return [
+            'months' => $months,
+            'sales_bonus_total' => $salesTotal,
+            'daily_bonus_total' => $daily['total'],
+            'daily_bonus_count' => $daily['count'],
+            'total' => $salesTotal + $daily['total'],
+        ];
+    }
+
     public static function statusLabel(string $status): string
     {
         return ['pending' => 'En attente', 'validated' => 'Validé', 'done' => 'Remis / effectué'][$status] ?? $status;

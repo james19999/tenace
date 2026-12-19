@@ -136,6 +136,15 @@ final class YearEndRewardCatalog
         ];
     }
 
+    /** Photos shown to the employees who receive the food basket. @return list<array{image: string, label: string}> */
+    public static function foodItems(): array
+    {
+        return [
+            ['image' => 'images/year-end/vivres-riz.jpg', 'label' => 'Sac de riz parfumé au jasmin'],
+            ['image' => 'images/year-end/vivres-tomates.jpg', 'label' => 'Conserves de tomates entières pelées'],
+        ];
+    }
+
     public static function elementLabel(string $element): string
     {
         return [

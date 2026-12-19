@@ -2,6 +2,10 @@
     $rewardIcons = ['envelope' => 'payments', 'food' => 'shopping_basket', 'other' => 'workspace_premium', 'retreat' => 'groups', 'leave' => 'beach_access'];
     $hasRetreat = $reward && $reward->has_retreat;
     $hasLeave = $reward && $reward->has_leave;
+    $bonusSummary = $bonusSummary ?? null;
+    $foodItems = $foodItems ?? \App\Support\YearEndRewardCatalog::foodItems();
+    $hasFood = collect($rewardElements ?? [])->contains('key', 'food');
+    $fmt = fn ($value) => number_format((int) $value, 0, ',', ' ').' F';
 @endphp
 <section class="reward-sheet {{ session('mystery_box_just_opened') ? 'is-arriving' : '' }}" id="ma-recompense" aria-labelledby="reward-sheet-title">
     <header class="reward-sheet-head">
@@ -35,11 +39,66 @@
                         @elseif($element['key'] === 'food' && $element['status'] === 'validated')
                             <small>Remise organisée par la Direction avant les fêtes.</small>
                         @endif
+                        @if($element['key'] === 'other' && $bonusSummary)
+                            <small>Total de tes primes à ce jour : <b>{{ $fmt($bonusSummary['total']) }}</b> · détail ci-dessous.</small>
+                        @endif
                     </div>
                     <span class="reward-status is-{{ $element['status'] }}">{{ $element['status_label'] }}</span>
                 </li>
             @endforeach
         </ul>
+
+        @if($hasFood && count($foodItems))
+            <section class="reward-food" aria-labelledby="reward-food-title">
+                <h3 id="reward-food-title"><span class="material-icons" aria-hidden="true">shopping_basket</span>Ce que contient ton panier de vivres</h3>
+                <div class="reward-food-grid">
+                    @foreach($foodItems as $item)
+                        <figure class="reward-food-item">
+                            <img src="{{ asset($item['image']) }}" alt="{{ $item['label'] }}" loading="lazy" width="320" height="320">
+                            <figcaption>{{ $item['label'] }}</figcaption>
+                        </figure>
+                    @endforeach
+                </div>
+                <p>Photos à titre indicatif. Le panier t’est remis par la Direction avant les fêtes.</p>
+            </section>
+        @endif
+
+        @if($bonusSummary)
+            <section class="reward-bonus" aria-labelledby="reward-bonus-title">
+                <div class="reward-bonus-head">
+                    <div>
+                        <h3 id="reward-bonus-title"><span class="material-icons" aria-hidden="true">workspace_premium</span>Tes primes sur les ventes</h3>
+                        <p>Ta récompense de fin d’année, ce sont les primes que tu as déjà gagnées grâce aux ventes de {{ $reward->category === \App\Support\YearEndRewardCatalog::BIG_MANAGER ? 'toutes les boutiques' : 'ta boutique' }}. Merci pour ton travail !</p>
+                    </div>
+                    <div class="reward-bonus-total"><small>Total à ce jour</small><strong>{{ $fmt($bonusSummary['total']) }}</strong></div>
+                </div>
+                <div class="reward-bonus-table">
+                    <table>
+                        <thead><tr><th>Mois</th><th class="num">Ventes livrées</th><th class="num">Chiffre d’affaires</th><th class="num">Prime</th></tr></thead>
+                        <tbody>
+                            @forelse($bonusSummary['months'] as $row)
+                                <tr>
+                                    <td>{{ ucfirst($row['month']->locale('fr')->translatedFormat('F Y')) }}@if($row['month']->isCurrentMonth())<small>en cours</small>@endif</td>
+                                    <td class="num">{{ number_format($row['sales_count'], 0, ',', ' ') }}</td>
+                                    <td class="num">{{ $fmt($row['sales_total']) }}</td>
+                                    <td class="num"><b>{{ $fmt($row['amount']) }}</b></td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="4" class="reward-bonus-empty">Aucune prime de vente calculée pour l’instant.</td></tr>
+                            @endforelse
+                        </tbody>
+                        <tfoot>
+                            <tr><td colspan="3">Primes sur les ventes</td><td class="num">{{ $fmt($bonusSummary['sales_bonus_total']) }}</td></tr>
+                            @if($bonusSummary['daily_bonus_total'] > 0)
+                                <tr><td colspan="3">Primes de performance journalières ({{ $bonusSummary['daily_bonus_count'] }} jour{{ $bonusSummary['daily_bonus_count'] > 1 ? 's' : '' }})</td><td class="num">{{ $fmt($bonusSummary['daily_bonus_total']) }}</td></tr>
+                            @endif
+                            <tr class="is-total"><td colspan="3">Total de tes primes</td><td class="num">{{ $fmt($bonusSummary['total']) }}</td></tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <p class="reward-bonus-note">Les primes sont calculées sur les commandes livrées. Celles du mois en cours continuent d’augmenter jusqu’au 31/12 et sont versées avec le salaire.</p>
+            </section>
+        @endif
 
         <div class="reward-info-grid">
             @if($hasLeave)
@@ -117,6 +176,31 @@
 .reward-empty p{margin:4px 0 0;color:var(--app-muted,#5f6b80);font-size:13px;line-height:1.55}
 .reward-confidential{display:flex;align-items:flex-start;gap:7px;margin:18px 0 0;color:var(--app-muted,#748097);font-size:12px;line-height:1.5}
 .reward-confidential .material-icons{flex:none;font-size:16px;color:#9b6e2e}
+.reward-food,.reward-bonus{margin-top:16px;padding:16px 18px;border:1px solid var(--app-border,#e3e6ec);border-radius:16px;background:var(--app-surface,#fff)}
+.reward-food h3,.reward-bonus h3{display:flex;align-items:center;gap:7px;margin:0 0 12px;font-size:15px;font-weight:850}
+.reward-food h3 .material-icons,.reward-bonus h3 .material-icons{color:#9b6e2e;font-size:20px}
+.reward-food-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.reward-food-item{margin:0;display:grid;gap:8px;padding:10px;border:1px solid #f0dfb6;border-radius:14px;background:#fffaf0;text-align:center}
+.reward-food-item img{width:100%;aspect-ratio:1/1;object-fit:contain;border-radius:10px;background:#fff}
+.reward-food-item figcaption{font-size:13px;font-weight:750;line-height:1.35}
+.reward-food>p,.reward-bonus-note{margin:10px 0 0;color:var(--app-muted,#748097);font-size:12px;line-height:1.5}
+.reward-bonus{border-color:#e2b86b;background:linear-gradient(180deg,#fffaf0,var(--app-surface,#fff) 140px)}
+.reward-bonus-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}
+.reward-bonus-head h3{margin-bottom:6px}
+.reward-bonus-head p{margin:0;max-width:560px;color:var(--app-muted,#5f6b80);font-size:13px;line-height:1.55}
+.reward-bonus-total{display:grid;gap:2px;padding:10px 16px;border-radius:14px;background:#8c1d1b;color:#fff;text-align:right}
+.reward-bonus-total small{color:#fbe7b0;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.reward-bonus-total strong{font-family:Georgia,'Times New Roman',serif;font-size:26px}
+.reward-bonus-table{overflow-x:auto}
+.reward-bonus-table table{width:100%;border-collapse:collapse;font-size:13.5px}
+.reward-bonus-table th{padding:8px 10px;border-bottom:1px solid var(--app-border,#e3e6ec);color:var(--app-muted,#748097);font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;text-align:left}
+.reward-bonus-table td{padding:9px 10px;border-bottom:1px solid var(--app-border,#eef0f4)}
+.reward-bonus-table td small{margin-left:6px;padding:2px 7px;border-radius:999px;background:#fff4dc;color:#a3660b;font-size:11px;font-weight:800}
+.reward-bonus-table .num{text-align:right;white-space:nowrap}
+.reward-bonus-table tfoot td{font-weight:700}
+.reward-bonus-table tfoot tr.is-total td{border-bottom:0;color:#8c1d1b;font-size:15px;font-weight:900}
+.reward-bonus-empty{color:var(--app-muted,#748097);text-align:center}
+@media(max-width:560px){.reward-bonus-total{width:100%;text-align:left}}
 @keyframes reward-arrive{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
 @media(max-width:560px){.reward-sheet{border-radius:18px;padding:16px 13px}.reward-elements,.reward-info-grid{grid-template-columns:1fr}.reward-element.is-envelope .reward-element-detail{font-size:23px}}
 @media(prefers-reduced-motion:reduce){.reward-sheet.is-arriving{animation:none}}

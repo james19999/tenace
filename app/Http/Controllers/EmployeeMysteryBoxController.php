@@ -37,6 +37,8 @@ class EmployeeMysteryBoxController extends Controller
             'openedAt' => $openedAt,
             'reward' => $reward,
             'rewardElements' => $reward ? $this->rewards->elements($reward) : [],
+            'bonusSummary' => $reward ? $this->rewards->bonusSummary($employee, $reward) : null,
+            'foodItems' => Catalog::foodItems(),
             'categoryLabel' => $reward ? Catalog::label($reward->category) : null,
             'calendar' => Catalog::calendar(),
             'retreatProgram' => Catalog::retreatProgram(),
