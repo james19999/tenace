@@ -1,6 +1,7 @@
 @extends('layouts.admin')
 
 @section('content')
+@include('dashboard.partials.new-year-2027')
 <div class="container-fluid finance-page">
     <header class="finance-hero">
         <div><span class="finance-kicker">TENACOS · {{ $canSeeCentral ? 'CAISSE GÉNÉRALE' : 'TRÉSORERIE BOUTIQUES' }}</span><h1>Suivi financier</h1><p>Consulte le solde auquel ton compte a accès, son évolution et les opérations qui demandent une action.</p></div>

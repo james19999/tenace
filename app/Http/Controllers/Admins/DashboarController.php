@@ -140,11 +140,21 @@ class DashboarController extends Controller
 
             $yearStart = now()->startOfYear();
             $nextYearStart = $yearStart->copy()->addYear();
-            $expensesPaidThisYear = FinanceCashMovement::query()
+            $expensesPaidThisYear = (int) FinanceCashMovement::query()
                 ->where('movement_type', 'expense_payment')
                 ->where('occurred_at', '>=', $yearStart)
                 ->where('occurred_at', '<', $nextYearStart)
                 ->sum('amount');
+            // Expenses paid before the system (imported Excel registry) count too.
+            $historicalExpensesThisYear = (int) app(\App\Services\Reports\HistoricalExpenseImportService::class)
+                ->reportRows($yearStart->copy(), $nextYearStart->copy()->subDay())->sum('amount');
+            $expensesPaidThisYear += $historicalExpensesThisYear;
+            try {
+                $yearEndStats = app(\App\Services\YearEndRewardService::class)->stats();
+                $yearEndStats['employees'] = (int) User::query()->whereIn('user_type', \App\Support\YearEndRewardCatalog::autoRoles())->where('active', true)->count();
+            } catch (\Illuminate\Database\QueryException) {
+                $yearEndStats = null;
+            }
             $expensesAwaitingDecision = FinanceExpenseRequest::query()
                 ->whereIn('status', ['awaiting_finance', 'awaiting_director'])
                 ->count();
@@ -225,6 +235,8 @@ class DashboarController extends Controller
             $chart4 = null;
             $expensesLast12Months = 0;
             $expensesPaidThisYear = 0;
+            $historicalExpensesThisYear = 0;
+            $yearEndStats = null;
             $expensesAwaitingDecision = 0;
             $supplierInvoicesDue = 0;
             $totalCommandes = 0;
@@ -297,7 +309,7 @@ class DashboarController extends Controller
             'assignedTodayOrders', 'overdueOrders', 'Ordered',
             'Orderdelivered', 'Ordercanceled', 'Orderall', 'OrderdeAmount',
             'expensesLast12Months',
-            'expensesPaidThisYear', 'expensesAwaitingDecision', 'supplierInvoicesDue',
+            'expensesPaidThisYear', 'historicalExpensesThisYear', 'yearEndStats', 'expensesAwaitingDecision', 'supplierInvoicesDue',
             'totalWholesaleCommandes', 'totalWholesaleOrdersThisWeek', 'wholesaleDeliveredTodayAmount', 'orderStatusCounts',
             'shopDailyPerformance', 'shopDailyBonusMonthTotal', 'shopDailyBonusRequest'
         ));
@@ -482,9 +494,15 @@ class DashboarController extends Controller
             ->groupBy('chart_month')
             ->pluck('total_amount', 'chart_month');
 
+        $historical = app(\App\Services\Reports\HistoricalExpenseImportService::class)
+            ->reportRows($firstMonth->copy(), $lastMonth->copy()->subDay())
+            ->groupBy(fn ($row) => substr((string) $row->spent_on, 0, 7))
+            ->map(fn ($rows) => (int) $rows->sum('amount'));
+
         $chartData = [];
         for ($month = $firstMonth->copy(); $month < $lastMonth; $month->addMonth()) {
-            $chartData[$month->format('m/Y')] = (int) $amounts->get($month->format('Y-m'), 0);
+            $key = $month->format('Y-m');
+            $chartData[$month->format('m/Y')] = (int) $amounts->get($key, 0) + (int) $historical->get($key, 0);
         }
 
         return $chartData;

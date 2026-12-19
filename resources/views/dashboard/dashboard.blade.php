@@ -2,6 +2,7 @@
 
 
 @section('content')
+@include('dashboard.partials.new-year-2027')
 
     <div class="dashboard-page">
         @if (Auth::user()->user_type !== 'LVS')
@@ -239,7 +240,7 @@
 
             <a href="{{ route('finance.expenses.index') }}" class="col-12 col-sm-6 col-md-6 col-lg-3 dashboard-kpi-revenue dashboard-kpi-link">
                 <div class="card shadow"><div class="card-body"><div class="row align-items-center">
-                    <div class="col"><h5 class="text-uppercase text-muted mb-2 card-title">Dépenses payées cette année</h5><span class="h1 font-weight-bold mb-0">{{ number_format((float) $expensesPaidThisYear, 0, ',', ' ') }} F</span></div>
+                    <div class="col"><h5 class="text-uppercase text-muted mb-2 card-title">Dépenses payées cette année</h5><span class="h1 font-weight-bold mb-0">{{ number_format((float) $expensesPaidThisYear, 0, ',', ' ') }} F</span>@if(($historicalExpensesThisYear ?? 0) > 0)<small class="d-block text-muted mt-1">dont {{ number_format((float) $historicalExpensesThisYear, 0, ',', ' ') }} F du registre historique</small>@endif</div>
                     <div class="col-auto"><span class="material-icons dashboard-kpi-icon dashboard-kpi-icon-expense" aria-hidden="true">payments</span></div>
                 </div></div></div>
             </a>
@@ -255,6 +256,46 @@
                     <div class="col-auto"><span class="material-icons dashboard-kpi-icon dashboard-kpi-icon-supplier" aria-hidden="true">receipt_long</span></div>
                 </div></div></div>
             </a>
+
+            @if(!empty($yearEndStats))
+                @php
+                    $ye = $yearEndStats;
+                    $yeFmt = fn ($v) => number_format((int) $v, 0, ',', ' ');
+                    $yeRemaining = max(0, $ye['envelope_total'] - $ye['envelope_delivered_total']);
+                    $yeProgress = $ye['envelope_total'] > 0 ? (int) round($ye['envelope_delivered_total'] * 100 / $ye['envelope_total']) : 0;
+                @endphp
+                <a href="{{ route('year-end-rewards.index') }}" class="col-12 dashboard-kpi-revenue dashboard-kpi-link dashboard-kpi-mystery">
+                    <div class="card shadow"><div class="card-body">
+                        <div class="row align-items-center">
+                            <div class="col">
+                                <h5 class="text-uppercase text-muted mb-2 card-title">Boîte mystère {{ \App\Support\YearEndRewardCatalog::YEAR }} · enveloppes à remettre</h5>
+                                <span class="h1 font-weight-bold mb-0">{{ $yeFmt($ye['envelope_total']) }} F</span>
+                                <small class="d-block text-muted mt-1">{{ $ye['envelope_count'] }} enveloppe{{ $ye['envelope_count'] > 1 ? 's' : '' }} pour {{ $ye['beneficiaries'] }} bénéficiaire{{ $ye['beneficiaries'] > 1 ? 's' : '' }}@if($ye['pending'] > 0) · <b class="text-warning">{{ $ye['pending'] }} attribution{{ $ye['pending'] > 1 ? 's' : '' }} à valider</b>@endif</small>
+                            </div>
+                            <div class="col-auto"><span class="material-icons dashboard-kpi-icon dashboard-kpi-icon-mystery" aria-hidden="true">redeem</span></div>
+                        </div>
+                        <div class="ye-card-stats">
+                            <div><small>Déjà remis</small><b>{{ $yeFmt($ye['envelope_delivered_total']) }} F</b><span>{{ $ye['envelope_delivered_count'] }}/{{ $ye['envelope_count'] }} enveloppes</span></div>
+                            <div><small>Reste à remettre</small><b>{{ $yeFmt($yeRemaining) }} F</b><span>à prévoir dans la sous-caisse</span></div>
+                            <div><small>Paniers de vivres</small><b>{{ $ye['food_count'] }}</b><span>{{ $ye['food_delivered_count'] }} remis</span></div>
+                            <div><small>Boîtes ouvertes</small><b>{{ $ye['opened_boxes'] }}/{{ $ye['beneficiaries'] }}</b><span>{{ $ye['retreat_count'] }} à la retraite</span></div>
+                        </div>
+                        <div class="ye-card-progress" role="progressbar" aria-valuenow="{{ $yeProgress }}" aria-valuemin="0" aria-valuemax="100" aria-label="Enveloppes remises : {{ $yeProgress }} %"><span style="width:{{ $yeProgress }}%"></span></div>
+                    </div></div>
+                </a>
+                <style>
+                .dashboard-kpi-icon-mystery{background:#fae9e7;color:#a33e39}
+                html[data-app-theme="dark"] .dashboard-kpi-icon-mystery{background:#3a2727;color:#ff9b93}
+                .ye-card-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+                .ye-card-stats>div{display:grid;gap:2px;padding:9px 12px;border:1px solid var(--app-border,#e9ecef);border-radius:10px}
+                .ye-card-stats small{color:var(--app-muted,#8898aa);font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+                .ye-card-stats b{font-size:17px}
+                .ye-card-stats span{color:var(--app-muted,#8898aa);font-size:11.5px}
+                .ye-card-progress{height:5px;margin-top:12px;border-radius:999px;background:var(--app-border,#e9ecef);overflow:hidden}
+                .ye-card-progress span{display:block;height:100%;background:#a33e39}
+                @media(max-width:767px){.ye-card-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+                </style>
+            @endif
 
             <div class="w-100 dashboard-kpi-analytics-break"></div>
 

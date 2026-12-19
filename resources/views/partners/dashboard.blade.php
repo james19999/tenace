@@ -1,6 +1,7 @@
 @extends('layouts.admin')
 
 @section('content')
+@include('dashboard.partials.new-year-2027', ['audience' => 'partner'])
 @include('partners.partials.styles')
 <main class="container-fluid py-4 partner-dashboard-page">
     <header class="partner-dashboard-hero"><div><span class="partner-dashboard-eyebrow">ESPACE PARTENAIRE · {{ $countryName }}</span><h1>Tableau de bord</h1><p>Activité des commandes livrées et suivi de ton équipe.</p></div></header>

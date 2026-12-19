@@ -1,5 +1,6 @@
 @extends('layouts.admin')
 @section('content')
+@include('dashboard.partials.new-year-2027')
 <div class="container-fluid wholesaler-dashboard">
     <header class="wholesale-heading">
         <div>
