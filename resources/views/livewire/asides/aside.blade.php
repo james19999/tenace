@@ -167,6 +167,7 @@
                         <li><a href="{{ route('finance.reports.index') }}" class="{{ $active('finance.reports.*') }}"><span class="icon material-icons">description</span><span class="text">Rapports et exports</span></a></li>
                         <li><a href="{{ route('finance.management-reports.expenses') }}" class="{{ $active('finance.management-reports.expenses*') }}"><span class="icon material-icons">receipt_long</span><span class="text">Fiche globale des dépenses</span></a></li>
                         <li><a href="{{ route('finance.management-reports.annual') }}" class="{{ $active('finance.management-reports.annual*') }}"><span class="icon material-icons">insights</span><span class="text">Rapport général annuel</span></a></li>
+                        <li><a href="{{ route('finance.historical-expenses.index') }}" class="{{ $active('finance.historical-expenses*') }}"><span class="icon material-icons">history_edu</span><span class="text">Dépenses historiques</span></a></li>
                         <li><a href="{{ route('finance.profitability.index') }}" class="{{ $active('finance.profitability.*') }}"><span class="icon material-icons">query_stats</span><span class="text">Rentabilité</span></a></li>
                         <li><a href="{{ route('finance.audit.index') }}" class="{{ $active('finance.audit.*') }}"><span class="icon material-icons">fact_check</span><span class="text">Journal d’audit</span></a></li>
                     </ul>
@@ -768,6 +769,7 @@
                         <li><a href="{{ route('finance.reports.index') }}" class="{{ $active('finance.reports.*') }}"><span class="icon material-icons">description</span><span class="text">Rapports et exports</span></a></li>
                         <li><a href="{{ route('finance.management-reports.expenses') }}" class="{{ $active('finance.management-reports.expenses*') }}"><span class="icon material-icons">receipt_long</span><span class="text">Fiche globale des dépenses</span></a></li>
                         <li><a href="{{ route('finance.management-reports.annual') }}" class="{{ $active('finance.management-reports.annual*') }}"><span class="icon material-icons">insights</span><span class="text">Rapport général annuel</span></a></li>
+                        <li><a href="{{ route('finance.historical-expenses.index') }}" class="{{ $active('finance.historical-expenses*') }}"><span class="icon material-icons">history_edu</span><span class="text">Dépenses historiques</span></a></li>
                         <li><a href="{{ route('finance.profitability.index') }}" class="{{ $active('finance.profitability.*') }}"><span class="icon material-icons">query_stats</span><span class="text">Rentabilité</span></a></li>
                         <li><a href="{{ route('finance.audit.index') }}" class="{{ $active('finance.audit.*') }}"><span class="icon material-icons">fact_check</span><span class="text">Journal d’audit</span></a></li>
                     </ul>

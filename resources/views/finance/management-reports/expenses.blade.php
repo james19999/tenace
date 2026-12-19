@@ -19,6 +19,7 @@
             <a class="mr-export is-primary" href="{{ $exportUrl('pdf') }}"><span class="material-icons" aria-hidden="true">picture_as_pdf</span>PDF</a>
             <a class="mr-export" href="{{ $exportUrl('xlsx') }}"><span class="material-icons" aria-hidden="true">grid_on</span>Excel</a>
             <a class="mr-export" href="{{ $exportUrl('csv') }}"><span class="material-icons" aria-hidden="true">description</span>CSV</a>
+            <a class="mr-export" href="{{ route('finance.historical-expenses.index') }}"><span class="material-icons" aria-hidden="true">history_edu</span>Dépenses historiques</a>
         </div>
     </header>
 
@@ -82,11 +83,11 @@
                     <tbody>
                         @foreach($visibleRows as $row)
                             <tr>
-                                <td>{{ $row->occurred_at->format('d/m/Y') }}<small>{{ $row->occurred_at->format('H:i') }}</small></td>
+                                <td>{{ $row->occurred_at->format('d/m/Y') }}<small>{{ $row->historical ? 'historique' : $row->occurred_at->format('H:i') }}</small></td>
                                 <td>{{ $row->reference }}</td>
                                 <td>{{ $row->category }}</td>
                                 <td>{{ \Illuminate\Support\Str::limit($row->description, 120) }}@if($row->beneficiary)<small>Bénéficiaire : {{ $row->beneficiary }}</small>@endif</td>
-                                <td>{{ $row->location ?: 'Caisse générale / siège' }}</td>
+                                <td>{{ $row->historical ? 'Siège · historique' : ($row->location ?: 'Caisse générale / siège') }}</td>
                                 <td class="num"><b>{{ $money($row->amount) }}</b></td>
                             </tr>
                         @endforeach
@@ -97,7 +98,7 @@
         </section>
     @endif
 
-    <p class="mr-note"><span class="material-icons" aria-hidden="true">info</span>Source : journal de caisse. Sont comptées toutes les sorties d’argent : dépenses validées, salaires, primes, fournisseurs, avances et prêts au personnel, emprunts, tontines, remboursements clients et manques de caisse validés.</p>
+    <p class="mr-note"><span class="material-icons" aria-hidden="true">info</span>Source : journal de caisse. Sont comptées toutes les sorties d’argent : dépenses validées, salaires, primes, fournisseurs, avances et prêts au personnel, emprunts, tontines, remboursements clients et manques de caisse validés.@if(($report['historical_count'] ?? 0) > 0)<br><b>Dont {{ number_format($report['historical_total'], 0, ',', ' ') }} F ({{ $report['historical_count'] }} ligne(s))</b> issus du registre historique : dépenses payées avant la mise en place du système, reprises du fichier Excel de la comptabilité. Elles ne passent pas par la caisse générale et n’en modifient pas le solde.@endif</p>
 </main>
 @include('finance.management-reports.partials.web-styles')
 <script>

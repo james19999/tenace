@@ -27,6 +27,13 @@ class ExpenseReportService
     public function build(CarbonInterface $from, CarbonInterface $to, ?int $locationId = null): array
     {
         $rows = $this->outflows($from, $to, $locationId);
+        if (! $locationId) {
+            // Expenses paid before the finance module: reports only, never the cash ledger.
+            $historical = $this->historical($from, $to);
+            if ($historical->isNotEmpty()) {
+                $rows = $rows->concat($historical)->sortBy(fn ($row) => $row->occurred_at->format('YmdHis').'-'.($row->historical ? '0' : '1').'-'.str_pad((string) $row->id, 10, '0', STR_PAD_LEFT))->values();
+            }
+        }
         $returns = $this->returns($from, $to, $locationId);
         $total = (int) $rows->sum('amount');
         $returnsTotal = (int) $returns->sum('amount');
@@ -38,7 +45,7 @@ class ExpenseReportService
             'share' => $total > 0 ? round($group->sum('amount') / $total * 100, 1) : 0,
         ])->sortByDesc('amount')->values();
 
-        $byLocation = $rows->groupBy(fn ($row) => $row->location ?: 'Caisse générale / siège')->map(fn (Collection $group, string $name) => (object) [
+        $byLocation = $rows->groupBy(fn ($row) => $row->historical ? 'Siège · registre historique (avant le système)' : ($row->location ?: 'Caisse générale / siège'))->map(fn (Collection $group, string $name) => (object) [
             'label' => $name,
             'count' => $group->count(),
             'amount' => (int) $group->sum('amount'),
@@ -55,6 +62,8 @@ class ExpenseReportService
             'by_month' => $this->byMonth($rows, $from, $to),
             'by_location' => $byLocation,
             'largest' => $rows->sortByDesc('amount')->first(),
+            'historical_total' => (int) $rows->where('historical', true)->sum('amount'),
+            'historical_count' => $rows->where('historical', true)->count(),
         ];
     }
 
@@ -75,6 +84,28 @@ class ExpenseReportService
             ->whereIn('m.movement_type', self::RETURN_TYPES)
             ->get()
             ->map(fn ($row) => $this->presentRow($row));
+    }
+
+    /** Lines of the historical registry (expenses paid before the system), shaped like ledger rows. */
+    public function historical(CarbonInterface $from, CarbonInterface $to): Collection
+    {
+        return app(HistoricalExpenseImportService::class)
+            ->reportRows(Carbon::parse($from)->startOfDay(), Carbon::parse($to)->endOfDay())
+            ->map(fn ($line) => (object) [
+                'id' => (int) $line->id,
+                'entry_number' => $line->import_reference,
+                'occurred_at' => Carbon::parse($line->spent_on)->startOfDay(),
+                'movement_type' => 'historical_expense',
+                'category' => $line->category,
+                'reference' => $line->import_reference,
+                'description' => trim($line->designation.($line->details ? ' — '.$line->details : '')),
+                'beneficiary' => null,
+                'location' => null,
+                'custody' => HistoricalExpenseImportService::SOURCE_LABEL,
+                'recorded_by' => null,
+                'amount' => (int) $line->amount,
+                'historical' => true,
+            ]);
     }
 
     /** Expenses per calendar month of the period (months without expense included). */
@@ -166,6 +197,7 @@ class ExpenseReportService
             'custody' => \App\Support\FinanceDisplayLabels::custody($row->from_custody),
             'recorded_by' => $row->recorded_by,
             'amount' => (int) $row->amount,
+            'historical' => false,
         ];
     }
 }

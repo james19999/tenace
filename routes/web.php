@@ -218,6 +218,13 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/rapports/rapport-general', 'annual')->name('management-reports.annual');
             Route::get('/rapports/rapport-general/export', 'exportAnnual')->middleware('throttle:20,1')->name('management-reports.annual.export');
         });
+        Route::middleware('role:ADMINUSER,COMPTABLE')->controller(\App\Http\Controllers\Finance\HistoricalExpenseController::class)->group(function () {
+            Route::get('/rapports/depenses-historiques', 'index')->name('historical-expenses.index');
+            Route::post('/rapports/depenses-historiques/apercu', 'preview')->middleware(['role:ADMINUSER', 'throttle:10,1'])->name('historical-expenses.preview');
+            Route::post('/rapports/depenses-historiques', 'store')->middleware('role:ADMINUSER')->name('historical-expenses.store');
+            Route::post('/rapports/depenses-historiques/{import}/annuler', 'cancel')->whereNumber('import')->middleware('role:ADMINUSER')->name('historical-expenses.cancel');
+            Route::patch('/rapports/depenses-historiques/lignes/{line}', 'updateCategory')->whereNumber('line')->middleware('role:ADMINUSER')->name('historical-expenses.category');
+        });
         Route::get('/primes-responsables', [\App\Http\Controllers\Finance\EmployeeSalesBonusOverviewController::class, 'index'])->middleware('role:ADMINUSER')->name('responsible-bonuses.index');
         Route::get('/performance-boutiques', [\App\Http\Controllers\Finance\ShopDailyPerformanceController::class, 'index'])->middleware('role:ADMINUSER')->name('shop-daily-performance.index');
         Route::get('/resume-du-jour', [\App\Http\Controllers\Finance\DirectorDailySummaryController::class, 'index'])->middleware('role:ADMINUSER')->name('daily-summary.index');

@@ -131,7 +131,7 @@
         @endif
     </table>
 
-    <p class="note">Recette : commandes livrées dans l’année (montant hors frais pour les ventes grossistes, total facturé pour les ventes boutiques), selon la même règle que l’audit des ventes. Montant produits : quantités × prix unitaires. Dépenses : sorties d’argent du journal de caisse, diminuées des retours en caisse. L’écart recettes − dépenses est indicatif : il ne tient pas compte de la valeur du stock ni des créances.</p>
+    <p class="note">Recette : commandes livrées dans l’année (montant hors frais pour les ventes grossistes, total facturé pour les ventes boutiques), selon la même règle que l’audit des ventes. Montant produits : quantités × prix unitaires. Dépenses : sorties d’argent du journal de caisse, diminuées des retours en caisse.@if(($report['expenses']['historical_count'] ?? 0) > 0) <b>Dont {{ number_format($report['expenses']['historical_total'], 0, ',', ' ') }} F ({{ $report['expenses']['historical_count'] }} ligne(s))</b> issus du registre historique : dépenses payées avant la mise en place du système, reprises du fichier Excel de la comptabilité. Elles ne passent pas par la caisse générale et n’en modifient pas le solde.@endif L’écart recettes − dépenses est indicatif : il ne tient pas compte de la valeur du stock ni des créances.</p>
 
     <table class="signature">
         <tr>

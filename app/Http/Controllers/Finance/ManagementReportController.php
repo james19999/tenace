@@ -65,8 +65,8 @@ class ManagementReportController extends Controller
 
         $headers = ['Date', 'Référence', 'Nature', 'Description', 'Bénéficiaire', 'Point de vente', 'Caisse', 'Enregistré par', 'Montant (F CFA)'];
         $rows = $report['rows']->map(fn ($row) => [
-            $row->occurred_at->format('d/m/Y H:i'), $row->reference, $row->category, $row->description,
-            $row->beneficiary, $row->location ?: 'Caisse générale / siège', $row->custody, $row->recorded_by, $row->amount,
+            $row->historical ? $row->occurred_at->format('d/m/Y') : $row->occurred_at->format('d/m/Y H:i'), $row->reference, $row->category, $row->description,
+            $row->beneficiary, $row->historical ? 'Siège · historique' : ($row->location ?: 'Caisse générale / siège'), $row->custody, $row->recorded_by, $row->amount,
         ])->all();
 
         if ($format === 'csv') {

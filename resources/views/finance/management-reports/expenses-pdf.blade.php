@@ -25,7 +25,7 @@
     </table>
 
     @if($report['count'] === 0)
-        <p class="note">Aucune sortie d’argent n’est enregistrée dans le journal de caisse sur cette période.</p>
+        <p class="note">Aucune dépense n’est enregistrée sur cette période (journal de caisse et registre historique).</p>
     @else
         <h2 class="section">Évolution des dépenses <small>· montant payé chaque mois</small></h2>
         <table class="panel"><tr><td>
@@ -69,11 +69,11 @@
             <tbody>
                 @foreach($report['rows'] as $row)
                     <tr>
-                        <td>{{ $row->occurred_at->format('d/m/Y') }}<br><span class="muted">{{ $row->occurred_at->format('H:i') }}</span></td>
+                        <td>{{ $row->occurred_at->format('d/m/Y') }}<br><span class="muted">{{ $row->historical ? 'historique' : $row->occurred_at->format('H:i') }}</span></td>
                         <td>{{ $row->reference }}</td>
                         <td>{{ $row->category }}</td>
                         <td>{{ \Illuminate\Support\Str::limit($row->description, 140) }}@if($row->beneficiary)<br><span class="muted">Bénéficiaire : {{ $row->beneficiary }}</span>@endif</td>
-                        <td>{{ $row->location ?: 'Caisse générale / siège' }}</td>
+                        <td>{{ $row->historical ? 'Siège · historique' : ($row->location ?: 'Caisse générale / siège') }}</td>
                         <td class="num">{{ $money($row->amount) }}</td>
                     </tr>
                 @endforeach
@@ -88,7 +88,7 @@
         </table>
     @endif
 
-    <p class="note">Source : journal de caisse TENACE (sorties vers l’extérieur : dépenses validées, salaires, primes, fournisseurs, avances, prêts, emprunts, tontines, remboursements et manques de caisse validés). Les retours en caisse correspondent aux avances et achats de matériel restitués.</p>
+    <p class="note">Source : journal de caisse TENACE (sorties vers l’extérieur : dépenses validées, salaires, primes, fournisseurs, avances, prêts, emprunts, tontines, remboursements et manques de caisse validés). Les retours en caisse correspondent aux avances et achats de matériel restitués.@if(($report['historical_count'] ?? 0) > 0)<br><b>Dont {{ number_format($report['historical_total'], 0, ',', ' ') }} F ({{ $report['historical_count'] }} ligne(s))</b> issus du registre historique : dépenses payées avant la mise en place du système, reprises du fichier Excel de la comptabilité. Elles ne passent pas par la caisse générale et n’en modifient pas le solde.@endif</p>
 
     <table class="signature">
         <tr>
