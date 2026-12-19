@@ -476,11 +476,10 @@ class FinanceProfitabilityController extends Controller
 
     private function downloadXlsx(string $filename, array $rows): Response
     {
-        abort_unless(class_exists(\ZipArchive::class), 500, 'L’extension PHP ZipArchive est requise pour exporter vers Excel.');
         $path = tempnam(sys_get_temp_dir(), 'tenacos-profit-');
         abort_if($path === false, 500, 'Impossible de préparer le fichier Excel.');
-        $zip = new \ZipArchive();
-        abort_unless($zip->open($path, \ZipArchive::OVERWRITE) === true, 500, 'Impossible de créer le fichier Excel.');
+        $zip = new \App\Support\Zip\ZipWriter();
+        abort_unless($zip->open($path, \App\Support\Zip\ZipWriter::OVERWRITE) === true, 500, 'Impossible de créer le fichier Excel.');
         $data = array_merge([['Indicateur', 'Montant (FCFA)']], $rows);
         $sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
         foreach ($data as $ri => $row) {

@@ -104,13 +104,12 @@ class FinanceReportController extends Controller
 
     private function downloadExcel(string $filename, string $title, array $filters, array $headers, $rows): Response
     {
-        abort_unless(class_exists(\ZipArchive::class), 500, 'L’extension PHP ZipArchive est requise pour créer le fichier Excel.');
         $path = tempnam(sys_get_temp_dir(), 'tenacos-xlsx-');
         if ($path === false) {
             abort(500, 'Impossible de préparer le fichier Excel.');
         }
-        $zip = new \ZipArchive();
-        if ($zip->open($path, \ZipArchive::OVERWRITE) !== true) {
+        $zip = new \App\Support\Zip\ZipWriter();
+        if ($zip->open($path, \App\Support\Zip\ZipWriter::OVERWRITE) !== true) {
             @unlink($path);
             abort(500, 'Impossible de créer le fichier Excel.');
         }

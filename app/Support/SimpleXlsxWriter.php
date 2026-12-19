@@ -20,11 +20,10 @@ final class SimpleXlsxWriter
     /** @param list<array> $sheets */
     public static function download(string $filename, array $sheets): BinaryFileResponse
     {
-        abort_unless(class_exists(\ZipArchive::class), 500, 'L’extension PHP ZipArchive est requise pour créer le fichier Excel.');
         $path = tempnam(sys_get_temp_dir(), 'tenace-xlsx-');
         abort_if($path === false, 500, 'Impossible de préparer le fichier Excel.');
-        $zip = new \ZipArchive();
-        if ($zip->open($path, \ZipArchive::OVERWRITE) !== true) {
+        $zip = new \App\Support\Zip\ZipWriter();
+        if ($zip->open($path, \App\Support\Zip\ZipWriter::OVERWRITE) !== true) {
             @unlink($path);
             abort(500, 'Impossible de créer le fichier Excel.');
         }

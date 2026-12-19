@@ -8,7 +8,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use ZipArchive;
+use App\Support\Zip\ZipReader;
 
 /**
  * Imports the expenses that were paid before the finance module existed and
@@ -374,11 +374,9 @@ class HistoricalExpenseImportService
     /** @return array<string, array<int, array<int, string>>> sheet name => row number => column => value */
     private function readWorkbook(string $path): array
     {
-        if (! class_exists(ZipArchive::class)) {
-            throw ValidationException::withMessages(['file' => 'Le serveur ne peut pas lire les fichiers Excel : active l’extension PHP « zip » (cPanel → Sélectionner une version de PHP → Extensions), puis réessaie.']);
-        }
-        $zip = new ZipArchive();
-        if ($zip->open($path) !== true) {
+        try {
+            $zip = new ZipReader($path);
+        } catch (\RuntimeException) {
             throw ValidationException::withMessages(['file' => 'Ce fichier n’est pas un classeur Excel (.xlsx) valide.']);
         }
 
@@ -413,8 +411,8 @@ class HistoricalExpenseImportService
                 }
                 $sheets[(string) $sheet['name']] = $this->sheetRows($this->xml($content), $shared);
             }
-        } finally {
-            $zip->close();
+        } catch (\RuntimeException $exception) {
+            throw ValidationException::withMessages(['file' => 'Le classeur Excel ne peut pas être lu : '.$exception->getMessage()]);
         }
 
         if ($sheets === []) {
