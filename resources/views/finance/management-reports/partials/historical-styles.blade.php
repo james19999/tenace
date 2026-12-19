@@ -38,4 +38,12 @@
 .hx-actions .hx-secondary{padding:10px 16px;border:1px solid var(--app-border,#dfe3ea);border-radius:10px;color:inherit;font-weight:700;text-decoration:none}
 .hx-actions .mr-submit{display:inline-flex;align-items:center;gap:6px}
 @media(max-width:640px){.hx-upload input[type=number]{width:100%}.hx-upload label{flex:1 1 100%}.hx-actions{justify-content:stretch}.hx-actions>*{flex:1 1 100%;text-align:center}.hx-actions .mr-submit{width:100%;justify-content:center}}
+.hx-confirm-bar{position:sticky;top:64px;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:14px 0 0;padding:14px 16px;border:1px solid #e8d6a8;border-left:4px solid #8c1d1b;border-radius:12px;background:#fffaf0;box-shadow:0 8px 22px rgba(60,20,10,.12)}
+.hx-confirm-bar>div:first-child{display:grid;gap:2px}
+.hx-confirm-bar strong{font-size:15px;color:#5a0e10}
+.hx-confirm-bar span{font-size:13px;color:var(--app-muted,#748097)}
+.hx-confirm-actions{display:flex;align-items:center;gap:10px}
+.hx-confirm-actions .mr-submit{display:inline-flex;align-items:center;gap:6px}
+.hx-confirm-actions .hx-secondary{padding:9px 14px;border:1px solid var(--app-border,#dfe3ea);border-radius:10px;color:inherit;font-weight:700;text-decoration:none;background:#fff}
+@media(max-width:640px){.hx-confirm-bar{top:56px}.hx-confirm-actions{width:100%}.hx-confirm-actions>*{flex:1 1 0;text-align:center}.hx-confirm-actions .mr-submit{width:100%;justify-content:center}}
 </style>

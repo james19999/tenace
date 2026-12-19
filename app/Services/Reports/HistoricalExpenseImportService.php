@@ -374,6 +374,9 @@ class HistoricalExpenseImportService
     /** @return array<string, array<int, array<int, string>>> sheet name => row number => column => value */
     private function readWorkbook(string $path): array
     {
+        if (! class_exists(ZipArchive::class)) {
+            throw ValidationException::withMessages(['file' => 'Le serveur ne peut pas lire les fichiers Excel : active l’extension PHP « zip » (cPanel → Sélectionner une version de PHP → Extensions), puis réessaie.']);
+        }
         $zip = new ZipArchive();
         if ($zip->open($path) !== true) {
             throw ValidationException::withMessages(['file' => 'Ce fichier n’est pas un classeur Excel (.xlsx) valide.']);

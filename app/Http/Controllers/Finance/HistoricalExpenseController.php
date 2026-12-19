@@ -85,11 +85,16 @@ class HistoricalExpenseController extends Controller
         $user = $request->user();
         abort_unless($this->imports->canManage($user), 403);
         $data = $request->validate([
-            'file' => ['required', 'file', 'max:10240', 'mimes:xlsx', 'mimetypes:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/zip,application/octet-stream'],
+            // Hosts detect .xlsx under several MIME types: check the extension here, the content when reading it.
+            'file' => ['required', 'file', 'max:10240', function (string $attribute, $value, $fail): void {
+                if (! $value instanceof \Illuminate\Http\UploadedFile || strtolower($value->getClientOriginalExtension()) !== 'xlsx') {
+                    $fail('Envoie le fichier au format Excel .xlsx (dans Excel : Fichier → Enregistrer sous → Classeur Excel).');
+                }
+            }],
             'year' => ['required', 'integer', 'between:2015,2100'],
         ], [
-            'file.mimes' => 'Envoie le fichier au format Excel .xlsx (dans Excel : Fichier → Enregistrer sous → Classeur Excel).',
             'file.max' => 'Le fichier dépasse 10 Mo.',
+            'file.uploaded' => 'Le fichier n’a pas pu être envoyé (taille maximale du serveur dépassée ?).',
         ]);
 
         $this->purgeOldPreviews();

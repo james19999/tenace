@@ -23,6 +23,23 @@
         <article class="mr-kpi is-green"><small>Caisse générale</small><strong>Inchangée</strong><span>aucun mouvement de caisse</span></article>
     </section>
 
+    <div class="hx-confirm-bar">
+        <div>
+            <strong>{{ $blocked ? 'Import impossible : mois déjà importés' : 'Étape 2 sur 2 : vérifie puis confirme' }}</strong>
+            <span>{{ $parsed['count'] }} dépenses · {{ $money($parsed['total']) }} · la caisse générale ne sera pas modifiée</span>
+        </div>
+        <div class="hx-confirm-actions">
+            <a class="hx-secondary" href="{{ route('finance.historical-expenses.index') }}">Annuler</a>
+            @unless($blocked)
+                <form method="POST" action="{{ route('finance.historical-expenses.store') }}" data-hx-confirm>
+                    @csrf
+                    <input type="hidden" name="token" value="{{ $token }}">
+                    <button class="mr-submit" type="submit"><span class="material-icons" aria-hidden="true">task_alt</span>Confirmer l’import</button>
+                </form>
+            @endunless
+        </div>
+    </div>
+
     @if($blocked)
         <div class="hx-flash is-error" role="alert">Ces mois sont déjà dans le registre : <b>{{ $conflicts->pluck('label')->implode(', ') }}</b>. Pour éviter les doublons, annule d’abord l’import existant, ou retire ces feuilles du fichier.</div>
     @endif
@@ -105,6 +122,6 @@
 @include('finance.management-reports.partials.web-styles')
 @include('finance.management-reports.partials.historical-styles')
 <script>
-(function(){var form=document.querySelector('[data-hx-confirm]');if(!form)return;form.addEventListener('submit',function(){var b=form.querySelector('button');b.disabled=true;b.lastChild.textContent='Import en cours…'})})();
+(function(){var sent=false;document.querySelectorAll('[data-hx-confirm]').forEach(function(form){form.addEventListener('submit',function(event){if(sent){event.preventDefault();return}sent=true;document.querySelectorAll('[data-hx-confirm] button').forEach(function(b){b.disabled=true;b.lastChild.textContent='Import en cours…'})})})})();
 </script>
 @endsection

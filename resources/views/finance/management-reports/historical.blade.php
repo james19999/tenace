@@ -35,9 +35,9 @@
                 @csrf
                 <label class="hx-file"><span>Fichier (.xlsx)</span><input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></label>
                 <label><span>Année des feuilles</span><input type="number" name="year" min="2015" max="2100" value="{{ old('year', now()->year) }}" required><small>utilisée seulement si le fichier ne contient aucune date</small></label>
-                <button class="mr-submit" type="submit"><span class="material-icons" aria-hidden="true">preview</span>Voir l’aperçu</button>
+                <button class="mr-submit" type="submit"><span class="material-icons" aria-hidden="true">preview</span>Étape 1 : voir l’aperçu</button>
             </form>
-            <p class="hx-help">Rien n’est enregistré à cette étape : tu verras d’abord les totaux par mois, les corrections appliquées et le classement par nature, puis tu confirmeras. Un mois déjà importé ne peut pas l’être une deuxième fois.</p>
+            <p class="hx-help">Rien n’est enregistré à cette étape. La page suivante affiche en haut le bouton <b>« Confirmer l’import »</b>, avec les totaux par mois, les corrections appliquées et le classement par nature. Un mois déjà importé ne peut pas l’être une deuxième fois.</p>
         </section>
     @endif
 
