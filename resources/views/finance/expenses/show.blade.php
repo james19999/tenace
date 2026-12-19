@@ -45,7 +45,7 @@
     @if(in_array($expense->status,['authorized_to_pay','partially_paid'],true) && $canPayExpense)
         <section class="finance-panel">
             <h2>{{ $expense->staff_advance_type === 'loan' ? 'Enregistrer la remise du prêt' : 'Enregistrer le paiement réellement effectué' }}</h2>
-            <p>Cette demande a été validée. Remets les fonds uniquement lorsque tu les donnes réellement au bénéficiaire. Le décaissement sera enregistré dans la caisse générale.</p>
+            <p>Cette demande a été validée. Remets les fonds uniquement lorsque tu les donnes réellement au bénéficiaire. Le décaissement sera enregistré dans la sous-caisse générale.</p>
             <form method="POST" action="{{ route('finance.expenses.pay',$expense) }}">@csrf
                 <div class="finance-form-grid">
                     <label>{{ $expense->staff_advance_type === 'loan' ? 'Montant total remis (F CFA)' : 'Montant remis maintenant (F CFA)' }}
@@ -56,7 +56,7 @@
                         <input class="form-control" name="payment_reference" maxlength="120" placeholder="N° de reçu ou référence de transaction">
                     </label>
                 </div>
-                <div class="cashier-cash-source"><span class="material-icons">account_balance</span>Sortie enregistrée sur la caisse générale</div>
+                <div class="cashier-cash-source"><span class="material-icons">account_balance</span>Sortie enregistrée sur la sous-caisse générale</div>
                 <button class="btn btn-primary mt-3" type="submit">Confirmer la remise des fonds</button>
             </form>
         </section>

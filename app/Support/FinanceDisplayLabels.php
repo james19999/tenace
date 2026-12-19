@@ -10,6 +10,7 @@ class FinanceDisplayLabels
             'external' => 'Hors de la caisse',
             'shop' => 'Espèces de la boutique',
             'general_cash' => 'Caisse générale',
+            'disbursement_cash' => 'Sous-caisse générale',
             'transit' => 'Fonds en transit',
             'bank' => 'Banque',
             'mobile_money' => 'Portefeuille mobile',
@@ -22,6 +23,8 @@ class FinanceDisplayLabels
     {
         return match ($value) {
             'opening_balance' => 'Fonds initiaux',
+            'disbursement_funding' => 'Approvisionnement de la sous-caisse',
+            'disbursement_return' => 'Reprise vers la caisse générale',
             'sale_cash_received' => 'Vente encaissée',
             'expense_payment' => 'Dépense payée',
             'staff_loan_disbursed' => 'Prêt au personnel accordé',

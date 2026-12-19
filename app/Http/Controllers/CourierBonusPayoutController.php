@@ -64,7 +64,7 @@ class CourierBonusPayoutController extends Controller
 
             $cashier->notify(new FinanceWorkflowNotification(
                 'Retrait de prime à traiter',
-                $courier->name.' demande le retrait de '.number_format((int) $award->total_amount, 0, ',', ' ').' F CFA à la caisse générale.',
+                $courier->name.' demande le retrait de '.number_format((int) $award->total_amount, 0, ',', ' ').' F CFA à la sous-caisse générale.',
                 route('courier-bonuses.payouts'),
                 'payments',
             ));
@@ -112,7 +112,7 @@ class CourierBonusPayoutController extends Controller
             if ($status === 'paid') {
                 $ledger->record([
                     'movement_type' => 'expense_payment',
-                    'from_custody' => 'general_cash',
+                    'from_custody' => \App\Services\FinanceCashLedgerService::DISBURSEMENT,
                     'to_custody' => 'external',
                     'amount' => (int) $item->amount,
                     'stock_location_id' => null,
@@ -121,7 +121,7 @@ class CourierBonusPayoutController extends Controller
                     'source_key' => 'courier-bonus-payout:'.$item->id,
                     'source_reference' => 'Prime livreur · '.Carbon::parse(DB::table('courier_bonus_weeks')->where('id', $item->week_id)->value('week_start'))->format('d/m/Y'),
                     'occurred_at' => now(),
-                    'description' => 'Prime hebdomadaire remise à '.$this->courierName((int) $item->courier_id).' depuis la caisse générale.',
+                    'description' => 'Prime hebdomadaire remise à '.$this->courierName((int) $item->courier_id).' depuis la sous-caisse générale.',
                     'created_by' => $request->user()->id,
                     'compartment_key' => 'exploitation',
                 ]);
@@ -146,7 +146,7 @@ class CourierBonusPayoutController extends Controller
                     default => 'Ta demande de retrait a été refusée. Motif : '.($data['manager_note'] ?? 'à corriger.'),
                 };
                 $courier->notify(new FinanceWorkflowNotification(
-                    $status === 'paid' ? 'Prime payée à la caisse générale' : 'Demande de prime à corriger',
+                    $status === 'paid' ? 'Prime payée à la sous-caisse générale' : 'Demande de prime à corriger',
                     $courierMessage,
                     route('employees.self-service'),
                     'payments',

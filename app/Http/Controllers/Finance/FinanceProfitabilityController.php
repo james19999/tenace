@@ -315,7 +315,7 @@ class FinanceProfitabilityController extends Controller
                     });
             })->sum('amount');
         $cashAvailable = (int) DB::table('finance_cash_movements')->selectRaw(
-            "COALESCE(SUM(CASE WHEN to_custody IN ('general_cash','shop','transit','bank') THEN amount ELSE 0 END),0) - COALESCE(SUM(CASE WHEN from_custody IN ('general_cash','shop','transit','bank') THEN amount ELSE 0 END),0) as balance"
+            "COALESCE(SUM(CASE WHEN to_custody IN ('general_cash','disbursement_cash','shop','transit','bank') THEN amount ELSE 0 END),0) - COALESCE(SUM(CASE WHEN from_custody IN ('general_cash','disbursement_cash','shop','transit','bank') THEN amount ELSE 0 END),0) as balance"
         )->value('balance');
 
         $grossMargin = $costReliable ? $netSales - $costOfGoodsSold : null;

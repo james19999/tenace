@@ -93,7 +93,7 @@ class FinanceEquipmentPurchaseController extends Controller
             $cashier = $cashierId
                 ? User::query()->where('active', true)->find($cashierId)
                 : null;
-            $cashier?->notify(new FinanceWorkflowNotification('Argent d’achat autorisé à remettre', 'Le DG a autorisé '.number_format((int) $locked->approved_amount, 0, ',', ' ').' F pour '.$locked->reference.'. Remets les fonds depuis la caisse générale.', route('finance.expenses.index'), 'payments'));
+            $cashier?->notify(new FinanceWorkflowNotification('Argent d’achat autorisé à remettre', 'Le DG a autorisé '.number_format((int) $locked->approved_amount, 0, ',', ' ').' F pour '.$locked->reference.'. Remets les fonds depuis la sous-caisse générale.', route('finance.expenses.index'), 'payments'));
             $locked->assignee?->notify(new FinanceWorkflowNotification('Achat de matériel autorisé', 'Le DG a validé le montant demandé. La remise des fonds sera effectuée par le responsable de la caisse générale.', route('employees.self-service.purchases.index'), 'shopping_bag'));
         });
 
@@ -121,7 +121,7 @@ class FinanceEquipmentPurchaseController extends Controller
             $issuedAt = \Illuminate\Support\Carbon::parse($data['issued_at']);
             $before = $locked->only(['status', 'cash_issued', 'issued_by', 'issued_at']);
             $movement = $ledger->record([
-                'movement_type' => 'equipment_purchase_advance', 'from_custody' => 'general_cash', 'to_custody' => 'external',
+                'movement_type' => 'equipment_purchase_advance', 'from_custody' => \App\Services\FinanceCashLedgerService::DISBURSEMENT, 'to_custody' => 'external',
                 'amount' => (int) $data['amount'], 'source_type' => 'finance_equipment_purchase', 'source_id' => $locked->id,
                 'source_key' => 'equipment-purchase:'.$locked->id.':issue', 'source_reference' => $locked->reference,
                 'occurred_at' => $issuedAt, 'description' => 'Avance achat matériel confiée à '.$locked->assignee?->name,
@@ -188,7 +188,7 @@ class FinanceEquipmentPurchaseController extends Controller
 
             $before = $locked->only(['returned_received_at', 'returned_received_by', 'return_movement_id']);
             $movement = $ledger->record([
-                'movement_type' => 'equipment_purchase_cash_return', 'from_custody' => 'external', 'to_custody' => 'general_cash',
+                'movement_type' => 'equipment_purchase_cash_return', 'from_custody' => 'external', 'to_custody' => \App\Services\FinanceCashLedgerService::DISBURSEMENT,
                 'amount' => (int) $locked->returned_amount, 'source_type' => 'finance_equipment_purchase', 'source_id' => $locked->id,
                 'source_key' => 'equipment-purchase:'.$locked->id.':return', 'source_reference' => $locked->reference,
                 'occurred_at' => now(), 'description' => 'Reliquat effectivement reçu par le caissier pour l’achat '.$locked->reference,
@@ -207,14 +207,14 @@ class FinanceEquipmentPurchaseController extends Controller
                 'payments',
             ));
             Notification::send(User::query()->where('user_type', User::ROLE_ADMIN)->where('active', true)->get(), new FinanceWorkflowNotification(
-                'Reliquat versé dans la caisse générale',
+                'Reliquat versé dans la sous-caisse générale',
                 'Le caissier a reçu et enregistré '.number_format((int) $locked->returned_amount, 0, ',', ' ').' F pour '.$locked->reference.'. Le dossier attend ton contrôle final.',
                 route('finance.management.index', ['tab' => 'purchases']),
                 'account_balance_wallet',
             ));
         });
 
-        return back()->with('success', 'Reliquat reçu et ajouté à la caisse générale.');
+        return back()->with('success', 'Reliquat reçu et ajouté à la sous-caisse générale.');
     }
 
     public function confirmReceipt(Request $request, PurchaseRequest $purchase, FinanceAuditService $audit): RedirectResponse

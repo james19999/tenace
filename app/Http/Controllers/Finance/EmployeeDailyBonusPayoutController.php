@@ -195,13 +195,13 @@ class EmployeeDailyBonusPayoutController extends Controller
 
             if ($data['decision'] === 'paid') {
                 $movement = $ledger->record([
-                    'movement_type' => 'expense_payment', 'from_custody' => 'general_cash', 'to_custody' => 'external',
+                    'movement_type' => 'expense_payment', 'from_custody' => \App\Services\FinanceCashLedgerService::DISBURSEMENT, 'to_custody' => 'external',
                     'amount' => (int) $item->amount, 'stock_location_id' => null,
                     'source_type' => 'employee_daily_bonus_payout', 'source_id' => $item->id,
                     'source_key' => 'employee-daily-bonus:'.$item->id,
                     'source_reference' => 'Prime performance · '.\Carbon\Carbon::parse($item->bonus_date)->format('d/m/Y'),
                     'occurred_at' => now(),
-                    'description' => 'Prime de performance remise à '.$this->employeeName((int) $item->employee_id).' depuis la caisse générale.',
+                    'description' => 'Prime de performance remise à '.$this->employeeName((int) $item->employee_id).' depuis la sous-caisse générale.',
                     'created_by' => $request->user()->id, 'compartment_key' => 'exploitation',
                 ]);
                 $movementId = $movement?->id;
@@ -236,7 +236,7 @@ class EmployeeDailyBonusPayoutController extends Controller
         });
 
         return redirect()->route('employee-daily-bonuses.payouts.index')->with('success', $data['decision'] === 'paid'
-            ? 'Paiement enregistré dans la caisse générale.' : 'La demande a été refusée avec son motif.');
+            ? 'Paiement enregistré depuis la sous-caisse générale.' : 'La demande a été refusée avec son motif.');
     }
 
     private function authorizeCashier(User $user): void

@@ -68,7 +68,7 @@ class FinanceController extends Controller
         $visibleRemittances = (clone $remittances)->whereIn('status', ['in_transit', 'discrepancy_open']);
         $movements = FinanceCashMovement::query()->with(['location', 'creator'])
             ->when(! $user->isAdmin(), function ($query) use ($canSeeAll, $locationIds, $user): void {
-                $query->where('from_custody', '<>', 'general_cash')->where('to_custody', '<>', 'general_cash');
+                $query->whereNotIn('from_custody', \App\Services\FinanceCashLedgerService::HEAD_OFFICE)->whereNotIn('to_custody', \App\Services\FinanceCashLedgerService::HEAD_OFFICE);
                 if (! $canSeeAll) {
                     $query->where(function ($scope) use ($locationIds, $user): void {
                         $scope->whereIn('stock_location_id', $locationIds)
@@ -142,6 +142,7 @@ class FinanceController extends Controller
 
         return view('finance.dashboard', [
             'generalCash' => $canViewGeneralCashBalance ? $this->ledger->balance('general_cash') : null,
+            'disbursementCash' => $canViewGeneralCashBalance ? $this->ledger->balance(\App\Services\FinanceCashLedgerService::DISBURSEMENT) : null,
             'shopCash' => ! $canViewGeneralCashBalance ? (int) $locationIds->sum(fn ($locationId) => $this->ledger->balance('shop', (int) $locationId)) : null,
             'inTransit' => (int) (clone $visibleRemittances)->sum('handed_over_amount')
                 - (int) (clone $visibleRemittances)->sum('received_amount'),
@@ -492,7 +493,7 @@ class FinanceController extends Controller
             'cashierTontineRequests' => $cashierTontineRequests,
             'cashierPurchaseCount' => $cashierPurchaseCount,
             'cashierPurchaseAmount' => $cashierPurchaseAmount,
-            'cashierGeneralBalance' => $isAssignedCashier && $request->user()->isAdmin() ? $this->ledger->balance('general_cash') : null,
+            'cashierGeneralBalance' => $isAssignedCashier ? $this->ledger->balance(\App\Services\FinanceCashLedgerService::DISBURSEMENT) : null,
             'directExpenseCategories' => $directExpenseCategories,
             'directExpenseDirectors' => $directExpenseDirectors,
             'directExpenseCompartments' => $isAssignedCashier

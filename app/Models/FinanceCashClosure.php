@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class FinanceCashClosure extends Model
 {
     protected $fillable = [
-        'closing_date', 'theoretical_amount', 'counted_amount', 'variance_amount', 'denominations',
+        'custody', 'closing_date', 'theoretical_amount', 'counted_amount', 'variance_amount', 'denominations',
         'status', 'count_note', 'resolution_note', 'counted_by', 'counted_at', 'reviewed_by', 'reviewed_at',
     ];
 
@@ -21,6 +21,16 @@ class FinanceCashClosure extends Model
         'counted_at' => 'datetime',
         'reviewed_at' => 'datetime',
     ];
+
+    /** Closures recorded before the sub general cash existed have no custody: they belong to the general cash. */
+    public function scopeForCustody($query, string $custody)
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasColumn($this->getTable(), 'custody')) {
+            return $custody === 'general_cash' ? $query : $query->whereRaw('1 = 0');
+        }
+
+        return $query->where('custody', $custody);
+    }
 
     public function counter(): BelongsTo
     {

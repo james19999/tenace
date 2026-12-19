@@ -218,7 +218,7 @@ class FinanceManagementController extends Controller
                 ? FinanceCashMovement::query()->where('source_id', $payment->id)->whereIn('source_type', ['expense_payment', 'staff_loan_disbursement'])->first()
                 : $locked->employeePayrollPayment?->cashMovement;
             abort_unless($originalMovement
-                && $originalMovement->from_custody === 'general_cash'
+                && in_array($originalMovement->from_custody, \App\Services\FinanceCashLedgerService::HEAD_OFFICE, true)
                 && $originalMovement->to_custody === 'external'
                 && (int) $originalMovement->amount === (int) $locked->amount, 409,
                 'Le décaissement d’origine est introuvable ou ne correspond pas au montant. Aucun changement n’a été effectué.');
@@ -227,7 +227,8 @@ class FinanceManagementController extends Controller
             $reversal = $ledger->record([
                 'movement_type' => 'salary_advance_reversal',
                 'from_custody' => 'external',
-                'to_custody' => 'general_cash',
+                // The money goes back to the till it left from.
+                'to_custody' => $originalMovement->from_custody,
                 'amount' => (int) $locked->amount,
                 'source_type' => 'salary_advance_reversal',
                 'source_id' => $locked->id,
@@ -341,7 +342,7 @@ class FinanceManagementController extends Controller
             $repayment = FinanceStaffAdvanceRepayment::query()->create(['advance_id' => $locked->id, 'amount' => $data['amount'], 'received_at' => $data['received_at'], 'received_by' => $request->user()->id]);
             $locked->increment('repaid_amount', $data['amount']);
             $ledger->record([
-                'movement_type' => 'staff_advance_repaid', 'from_custody' => 'external', 'to_custody' => 'general_cash',
+                'movement_type' => 'staff_advance_repaid', 'from_custody' => 'external', 'to_custody' => \App\Services\FinanceCashLedgerService::DISBURSEMENT,
                 'amount' => $data['amount'], 'source_type' => 'finance_staff_advance_repayment', 'source_id' => $repayment->id,
                 'source_key' => 'staff-advance-repayment:'.$repayment->id, 'source_reference' => $locked->reference,
                 'occurred_at' => $data['received_at'], 'description' => 'Remboursement d’avance par '.$locked->employee()->value('name'),
@@ -350,7 +351,7 @@ class FinanceManagementController extends Controller
             $audit->record($locked, 'staff_advance_repayment', ['repaid_amount' => $remaining], ['repaid_amount' => $remaining + $data['amount']]);
         });
 
-        return back()->with('success', 'Remboursement enregistré et ajouté à la caisse générale.');
+        return back()->with('success', 'Remboursement enregistré et ajouté à la sous-caisse générale.');
     }
 
     public function updateAdvanceRepaymentPlan(Request $request, FinanceStaffAdvance $advance, FinanceAuditService $audit): RedirectResponse
@@ -515,9 +516,9 @@ class FinanceManagementController extends Controller
         $today = now()->startOfDay();
         $baselineStart = $today->copy()->startOfWeek()->subWeeks(4);
         $baselineEnd = $today->copy()->startOfWeek()->subSecond();
-        $recentInflow = (int) FinanceCashMovement::query()->where('to_custody', 'general_cash')->whereBetween('occurred_at', [$baselineStart, $baselineEnd])->sum('amount');
+        $recentInflow = (int) FinanceCashMovement::query()->whereIn('to_custody', FinanceCashLedgerService::HEAD_OFFICE)->whereNotIn('from_custody', FinanceCashLedgerService::HEAD_OFFICE)->whereBetween('occurred_at', [$baselineStart, $baselineEnd])->sum('amount');
         $averageInflow = (int) round($recentInflow / 4);
-        $balance = $ledger->balance('general_cash');
+        $balance = $ledger->headOfficeBalance();
         $weeks = [];
         for ($i = 0; $i < 13; $i++) {
             $start = $today->copy()->startOfWeek()->addWeeks($i);
@@ -536,6 +537,6 @@ class FinanceManagementController extends Controller
             $weeks[] = ['start' => $start, 'end' => $end, 'inflow' => $averageInflow, 'supplier_due' => $supplierDue, 'expense_due' => $expenseDue, 'loan_due' => $loanDue, 'outflow' => $outflow, 'projected_balance' => $balance];
         }
 
-        return ['opening_balance' => $ledger->balance('general_cash'), 'average_inflow' => $averageInflow, 'weeks' => $weeks];
+        return ['opening_balance' => $ledger->headOfficeBalance(), 'average_inflow' => $averageInflow, 'weeks' => $weeks];
     }
 }

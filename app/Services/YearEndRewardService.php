@@ -316,13 +316,13 @@ class YearEndRewardService
                 // The envelope is paid in cash: it leaves the general cash as an expense.
                 $employeeName = $reward->employee?->name ?? 'bénéficiaire';
                 $movement = app(FinanceCashLedgerService::class)->record([
-                    'movement_type' => 'expense_payment', 'from_custody' => 'general_cash', 'to_custody' => 'external',
+                    'movement_type' => 'expense_payment', 'from_custody' => \App\Services\FinanceCashLedgerService::DISBURSEMENT, 'to_custody' => 'external',
                     'amount' => $reward->envelope_amount, 'stock_location_id' => null,
                     'source_type' => self::LEDGER_SOURCE, 'source_id' => $reward->id,
                     'source_key' => 'year-end-reward-envelope:'.$reward->id.':'.($this->ledgerSequence($reward, 'envelope_confirmed') + 1),
                     'source_reference' => 'Récompense '.$reward->campaign_year.' · '.$employeeName,
                     'occurred_at' => now(),
-                    'description' => 'Enveloppe de fin d’année '.$reward->campaign_year.' remise à '.$employeeName.' depuis la caisse générale.',
+                    'description' => 'Enveloppe de fin d’année '.$reward->campaign_year.' remise à '.$employeeName.' depuis la sous-caisse générale.',
                     'created_by' => $actor->id, 'compartment_key' => 'exploitation',
                 ]);
             }
@@ -352,13 +352,13 @@ class YearEndRewardService
                 // The envelope was not actually handed over: the money goes back into the general cash.
                 $employeeName = $reward->employee?->name ?? 'bénéficiaire';
                 $movement = app(FinanceCashLedgerService::class)->record([
-                    'movement_type' => self::LEDGER_RETURN_TYPE, 'from_custody' => 'external', 'to_custody' => 'general_cash',
+                    'movement_type' => self::LEDGER_RETURN_TYPE, 'from_custody' => 'external', 'to_custody' => \App\Services\FinanceCashLedgerService::DISBURSEMENT,
                     'amount' => $reward->envelope_amount, 'stock_location_id' => null,
                     'source_type' => self::LEDGER_SOURCE, 'source_id' => $reward->id,
                     'source_key' => 'year-end-reward-envelope-return:'.$reward->id.':'.($this->ledgerSequence($reward, 'envelope_reverted') + 1),
                     'source_reference' => 'Récompense '.$reward->campaign_year.' · '.$employeeName,
                     'occurred_at' => now(),
-                    'description' => 'Retour en caisse générale de l’enveloppe de fin d’année de '.$employeeName.' (remise annulée : '.$reason.').',
+                    'description' => 'Retour en sous-caisse générale de l’enveloppe de fin d’année de '.$employeeName.' (remise annulée : '.$reason.').',
                     'created_by' => $actor->id,
                 ]);
             }

@@ -266,6 +266,16 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/caisse/fonds-initial-boutique', [FinanceController::class, 'initializeShopCash'])->middleware('role:ADMINUSER,MNG')->name('cash.shop-opening');
         Route::post('/caisse/clotures', [FinanceController::class, 'storeCashClosure'])->middleware('role:ADMINUSER')->name('cash.closures.store');
         Route::post('/caisse/clotures/{closure}/controle', [FinanceController::class, 'reviewCashClosure'])->middleware('role:ADMINUSER')->name('cash.closures.review');
+        Route::controller(\App\Http\Controllers\Finance\FinanceDisbursementCashController::class)->prefix('/sous-caisse')->name('disbursement.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/approvisionnement', 'fund')->middleware(['role:ADMINUSER', 'throttle:20,1'])->name('fund');
+            Route::post('/reprise', 'takeBack')->middleware(['role:ADMINUSER', 'throttle:20,1'])->name('take-back');
+            Route::post('/demandes', 'storeRequest')->middleware('throttle:10,1')->name('requests.store');
+            Route::post('/demandes/{fundingRequest}/accepter', 'approve')->whereNumber('fundingRequest')->middleware(['role:ADMINUSER', 'throttle:20,1'])->name('requests.approve');
+            Route::post('/demandes/{fundingRequest}/refuser', 'reject')->whereNumber('fundingRequest')->middleware('role:ADMINUSER')->name('requests.reject');
+            Route::post('/demandes/{fundingRequest}/annuler', 'cancel')->whereNumber('fundingRequest')->name('requests.cancel');
+            Route::post('/comptage', 'count')->middleware('throttle:10,1')->name('count');
+        });
         Route::get('/remises', [FinanceController::class, 'remittances'])->name('remittances.index');
         Route::get('/remises/nouvelle', [FinanceController::class, 'createRemittance'])->middleware('role:MNG,RCM,GRO')->name('remittances.create');
         Route::get('/remises/montant-attendu', [FinanceController::class, 'expectedRemittanceAmount'])->middleware('role:MNG,RCM,GRO')->name('remittances.expected-amount');

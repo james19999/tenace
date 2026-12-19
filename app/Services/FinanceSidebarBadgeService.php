@@ -95,7 +95,7 @@ class FinanceSidebarBadgeService
             $invoices->whereRaw('1 = 0');
         }
 
-        $closures = FinanceCashClosure::query()->where('status', 'awaiting_review')
+        $closures = FinanceCashClosure::query()->forCustody(\App\Services\FinanceCashLedgerService::GENERAL)->where('status', 'awaiting_review')
             ->where('counted_by', '<>', $user->id);
         if (! $isAdmin && ! $isAccountant) {
             $closures->whereRaw('1 = 0');
@@ -119,6 +119,10 @@ class FinanceSidebarBadgeService
                         }));
             })->count() : 0),
             'suppliers' => $invoices->count(),
+            'disbursement' => $isAdmin && \Illuminate\Support\Facades\Schema::hasTable('finance_disbursement_requests')
+                ? DB::table('finance_disbursement_requests')->where('status', 'pending')->count()
+                    + \App\Models\FinanceCashClosure::query()->forCustody(\App\Services\FinanceCashLedgerService::DISBURSEMENT)->where('status', 'awaiting_review')->count()
+                : 0,
         ];
         $counts['total'] = array_sum($counts);
         $counts['general_cashier'] = (bool) $isCashier;

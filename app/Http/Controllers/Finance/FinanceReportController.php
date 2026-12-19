@@ -229,7 +229,7 @@ class FinanceReportController extends Controller
         if (! $user->isAdmin() && ! $user->isAccountant()) {
             if ($user->hasRole(User::ROLE_CASHIER)) {
                 if ($filters['type'] === 'cash') {
-                    $query->where(fn ($scope) => $scope->where('from_custody', 'general_cash')->orWhere('to_custody', 'general_cash'));
+                    $query->where(fn ($scope) => $scope->whereIn('from_custody', \App\Services\FinanceCashLedgerService::HEAD_OFFICE)->orWhereIn('to_custody', \App\Services\FinanceCashLedgerService::HEAD_OFFICE));
                 } elseif ($filters['type'] === 'remittances') {
                     $query->whereIn('status', ['received', 'discrepancy_open', 'closed']);
                 } else {

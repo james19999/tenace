@@ -15,7 +15,13 @@ class FinanceCashCompartmentsService
 {
     public function recordMovement(FinanceCashMovement $movement, ?string $compartmentKey = null): void
     {
-        if ($movement->to_custody === 'general_cash' && $movement->from_custody !== 'general_cash') {
+        $toHeadOffice = in_array($movement->to_custody, FinanceCashLedgerService::HEAD_OFFICE, true);
+        $fromHeadOffice = in_array($movement->from_custody, FinanceCashLedgerService::HEAD_OFFICE, true);
+        if ($toHeadOffice && $fromHeadOffice) {
+            return; // General cash ⇄ sub general cash: the money stays at the head office.
+        }
+
+        if ($toHeadOffice) {
             if ($movement->movement_type === \App\Services\YearEndRewardService::LEDGER_RETURN_TYPE) {
                 // A cancelled year-end envelope goes back to the compartment it was paid from.
                 $this->creditCompartment($movement, $compartmentKey ?: 'exploitation');
@@ -25,7 +31,7 @@ class FinanceCashCompartmentsService
             return;
         }
 
-        if ($movement->from_custody !== 'general_cash' || $movement->to_custody === 'general_cash') {
+        if (! $fromHeadOffice) {
             return;
         }
 
@@ -108,10 +114,12 @@ class FinanceCashCompartmentsService
 
         return [
             'compartments' => $compartments,
-            'cash_balance' => $ledger->balance('general_cash'),
+            'cash_balance' => $ledger->headOfficeBalance(),
+            'general_cash_balance' => $ledger->balance(FinanceCashLedgerService::GENERAL),
+            'disbursement_cash_balance' => $ledger->balance(FinanceCashLedgerService::DISBURSEMENT),
             'allocated_balance' => $allocatedBalance,
             'wallet_transferred_balance' => $walletTransferred,
-            'unallocated_balance' => max(0, $ledger->balance('general_cash') - $allocatedBalance),
+            'unallocated_balance' => max(0, $ledger->headOfficeBalance() - $allocatedBalance),
             'percentages_configured' => (int) $compartments->sum('percentage') === 100,
         ];
     }
@@ -122,7 +130,7 @@ class FinanceCashCompartmentsService
         // Keep it committed so the next repartition cannot allocate it again.
         $spent = (int) FinanceCashCompartmentEntry::query()->where('entry_type', 'expense')->sum('amount');
         $allocated = (int) FinanceCashCompartmentEntry::query()->where('entry_type', 'allocation')->sum('amount');
-        return max(0, $ledger->balance('general_cash') - ($allocated - $spent));
+        return max(0, $ledger->headOfficeBalance() - ($allocated - $spent));
     }
 
     private function creditCompartment(FinanceCashMovement $movement, string $key): void

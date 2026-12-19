@@ -326,7 +326,7 @@ class FinanceTontineController extends Controller
 
             $cashier->notify(new FinanceWorkflowNotification(
                 'Cotisation de tontine à remettre',
-                $user->name.' demande '.number_format($contributionRequest->amount, 0, ',', ' ').' F pour '.$tontine->name.'. Ouvre la file des cotisations pour enregistrer la remise depuis la caisse générale.',
+                $user->name.' demande '.number_format($contributionRequest->amount, 0, ',', ' ').' F pour '.$tontine->name.'. Ouvre la file des cotisations pour enregistrer la remise depuis la sous-caisse générale.',
                 route('finance.expenses.index', ['cashier_tab' => 'tontines']),
                 'savings',
             ));
@@ -394,7 +394,7 @@ class FinanceTontineController extends Controller
             $movement->update(['reference' => sprintf('TON-MVT-%s-%07d', now()->format('Y'), $movement->id)]);
             $cashMovement = $ledger->record([
                 'movement_type' => 'tontine_contribution',
-                'from_custody' => 'general_cash',
+                'from_custody' => \App\Services\FinanceCashLedgerService::DISBURSEMENT,
                 'to_custody' => 'external',
                 'amount' => $lockedRequest->amount,
                 'stock_location_id' => null,
@@ -434,7 +434,7 @@ class FinanceTontineController extends Controller
         });
 
         return redirect()->route('finance.expenses.index', ['cashier_tab' => 'tontines'])
-            ->with('success', 'Cotisation remise depuis la caisse générale et enregistrée dans la tontine.');
+            ->with('success', 'Cotisation remise depuis la sous-caisse générale et enregistrée dans la tontine.');
     }
 
     public function storeRecovery(Request $request, FinanceTontine $tontine, FinanceCashLedgerService $ledger, FinanceAuditService $audit): RedirectResponse
@@ -520,7 +520,7 @@ class FinanceTontineController extends Controller
 
                 $cashMovement = $ledger->record([
                     'movement_type' => $isContribution ? 'tontine_contribution' : 'tontine_recovery',
-                    'from_custody' => $isContribution ? 'general_cash' : 'external',
+                    'from_custody' => $isContribution ? \App\Services\FinanceCashLedgerService::DISBURSEMENT : 'external',
                     'to_custody' => $isContribution ? 'external' : 'general_cash',
                     'amount' => $data['amount'],
                     'stock_location_id' => null,

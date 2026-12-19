@@ -25,7 +25,7 @@
                 <h2>{{ $isGeneralCashier ? 'Enregistrer la cotisation remise' : 'Demander une cotisation' }}</h2>
                 <p>
                     @if($isGeneralCashier)
-                        Enregistre le montant lorsque tu remets les fonds. La sortie sera prise sur la caisse générale.
+                        Enregistre le montant lorsque tu remets les fonds. La sortie sera prise sur la sous-caisse générale.
                     @else
                         Indique le montant à verser. La demande sera envoyée directement au caissier général, sans validation intermédiaire.
                     @endif

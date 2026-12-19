@@ -67,7 +67,7 @@ class YearEndRewardTest extends TestCase
         });
         Schema::create('stock_locations', fn (Blueprint $table) => $table->id() && $table->string('name'));
         DB::table('finance_cash_compartments')->insert(['key' => 'exploitation', 'name' => 'Exploitation', 'description' => 'Charges', 'percentage' => 100]);
-        $this->fundGeneralCash(1000000);
+        $this->fundDisbursementCash(1000000);
 
         $this->director = $this->user('Directeur Général', User::ROLE_ADMIN);
     }
@@ -231,7 +231,7 @@ class YearEndRewardTest extends TestCase
         $this->assertNull(app(EmployeeMysteryBoxController::class)->index($request)->getData()['reward'], 'Reward stays hidden until the box is opened.');
     }
 
-    public function test_envelope_hand_over_is_paid_from_the_general_cash_and_reversal_returns_it(): void
+    public function test_envelope_hand_over_is_paid_from_the_sub_general_cash_and_reversal_returns_it(): void
     {
         $courier = $this->user('Livreur Koffi', User::ROLE_LIVREUR);
         $service = app(YearEndRewardService::class);
@@ -242,23 +242,23 @@ class YearEndRewardTest extends TestCase
 
         // Food and retreat are in kind: only the envelope moves money.
         $service->confirm($this->director, $reward, 'food');
-        $this->assertSame(1000000, $ledger->balance('general_cash'));
+        $this->assertSame(1000000, $ledger->balance('disbursement_cash'));
 
         $service->confirm($this->director, $reward, 'envelope');
-        $this->assertSame(995000, $ledger->balance('general_cash'));
+        $this->assertSame(995000, $ledger->balance('disbursement_cash'));
         $this->assertDatabaseHas('finance_cash_movements', [
-            'movement_type' => 'expense_payment', 'from_custody' => 'general_cash', 'to_custody' => 'external',
+            'movement_type' => 'expense_payment', 'from_custody' => 'disbursement_cash', 'to_custody' => 'external',
             'amount' => 5000, 'source_type' => YearEndRewardService::LEDGER_SOURCE, 'source_id' => $reward->id,
         ]);
         $this->assertSame(5000, (int) DB::table('finance_cash_compartment_entries')->where('entry_type', 'expense')->sum('amount'));
 
         $service->revertConfirmation($this->director, $reward->fresh(), 'envelope', 'Enveloppe non retirée');
-        $this->assertSame(1000000, $ledger->balance('general_cash'));
-        $this->assertDatabaseHas('finance_cash_movements', ['movement_type' => YearEndRewardService::LEDGER_RETURN_TYPE, 'amount' => 5000, 'to_custody' => 'general_cash']);
+        $this->assertSame(1000000, $ledger->balance('disbursement_cash'));
+        $this->assertDatabaseHas('finance_cash_movements', ['movement_type' => YearEndRewardService::LEDGER_RETURN_TYPE, 'amount' => 5000, 'to_custody' => 'disbursement_cash']);
 
         // A second real hand-over is a new outflow, not a duplicate of the first one.
         $service->confirm($this->director, $reward->fresh(), 'envelope');
-        $this->assertSame(995000, $ledger->balance('general_cash'));
+        $this->assertSame(995000, $ledger->balance('disbursement_cash'));
         $this->assertSame(2, DB::table('finance_cash_movements')->where('source_type', YearEndRewardService::LEDGER_SOURCE)->where('movement_type', 'expense_payment')->count());
 
         $report = app(\App\Services\Reports\ExpenseReportService::class)->build(now()->startOfYear(), now()->endOfYear());
@@ -266,10 +266,10 @@ class YearEndRewardTest extends TestCase
         $this->assertSame('Récompenses de fin d’année', $report['by_category']->first()->label);
     }
 
-    public function test_envelope_cannot_be_handed_over_when_the_general_cash_is_short(): void
+    public function test_envelope_cannot_be_handed_over_when_the_sub_general_cash_is_short(): void
     {
         DB::table('finance_cash_movements')->delete();
-        $this->fundGeneralCash(3000);
+        $this->fundDisbursementCash(3000);
         $courier = $this->user('Livreur', User::ROLE_LIVREUR);
         $service = app(YearEndRewardService::class);
         $service->generateFromScale($this->director);
@@ -310,11 +310,11 @@ class YearEndRewardTest extends TestCase
         $this->assertDatabaseHas('year_end_reward_settings', ['campaign_year' => 2026, 'unlock_next_salary' => 0]);
     }
 
-    private function fundGeneralCash(int $amount): void
+    private function fundDisbursementCash(int $amount): void
     {
         DB::table('finance_cash_movements')->insert([
             'entry_number' => 'OPEN-'.$amount, 'movement_type' => 'opening_balance', 'from_custody' => 'external',
-            'to_custody' => 'general_cash', 'amount' => $amount, 'occurred_at' => now()->subDay(), 'created_at' => now(), 'updated_at' => now(),
+            'to_custody' => 'disbursement_cash', 'amount' => $amount, 'occurred_at' => now()->subDay(), 'created_at' => now(), 'updated_at' => now(),
         ]);
     }
 

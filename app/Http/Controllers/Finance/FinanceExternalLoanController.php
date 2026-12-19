@@ -113,7 +113,7 @@ class FinanceExternalLoanController extends Controller
     {
         $canRepay = $this->authorizeViewer($request->user());
         $loan->load(['creator', 'cashMovement', 'repayments.creator']);
-        $generalCash = $ledger->balance('general_cash');
+        $generalCash = $ledger->balance(FinanceCashLedgerService::DISBURSEMENT);
         $suggestedNextPaymentOn = $this->nextScheduledPaymentDate($loan, today()->toDateString());
 
         return view('finance.loans.show', compact('loan', 'canRepay', 'generalCash', 'suggestedNextPaymentOn'));
@@ -150,7 +150,7 @@ class FinanceExternalLoanController extends Controller
             ]);
             $cashMovement = $ledger->record([
                 'movement_type' => 'external_loan_repayment',
-                'from_custody' => 'general_cash',
+                'from_custody' => \App\Services\FinanceCashLedgerService::DISBURSEMENT,
                 'to_custody' => 'external',
                 'amount' => $data['amount'],
                 'source_type' => 'finance_external_loan_repayment',
@@ -177,7 +177,7 @@ class FinanceExternalLoanController extends Controller
             ]);
         });
 
-        return back()->with('success', 'Remboursement enregistré et déduit de la caisse générale.');
+        return back()->with('success', 'Remboursement enregistré et déduit de la sous-caisse générale.');
     }
 
     private function authorizeViewer(User $user): bool

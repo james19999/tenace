@@ -20,10 +20,10 @@ class FinanceCashCompartmentsController extends Controller
         abort_unless(request()->user()->isAdmin() || request()->user()->isAccountant(), 403);
         $summary = $service->summary($ledger);
         $monthStart = now()->startOfMonth();
-        $realReceipts = FinanceCashMovement::query()->where('to_custody', 'general_cash')
-            ->where('from_custody', '<>', 'general_cash')->whereBetween('occurred_at', [$monthStart, now()])->sum('amount');
-        $expenses = FinanceCashMovement::query()->where('from_custody', 'general_cash')
-            ->where('to_custody', '<>', 'general_cash')->whereBetween('occurred_at', [$monthStart, now()])->sum('amount');
+        $realReceipts = FinanceCashMovement::query()->whereIn('to_custody', FinanceCashLedgerService::HEAD_OFFICE)
+            ->whereNotIn('from_custody', FinanceCashLedgerService::HEAD_OFFICE)->whereBetween('occurred_at', [$monthStart, now()])->sum('amount');
+        $expenses = FinanceCashMovement::query()->whereIn('from_custody', FinanceCashLedgerService::HEAD_OFFICE)
+            ->whereNotIn('to_custody', FinanceCashLedgerService::HEAD_OFFICE)->whereBetween('occurred_at', [$monthStart, now()])->sum('amount');
         $entries = FinanceCashCompartmentEntry::query()->with(['compartment', 'cashMovement'])
             ->latest('occurred_at')->paginate(20);
 

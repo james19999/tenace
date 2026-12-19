@@ -146,7 +146,7 @@ class FinanceSupplierInvoiceService
                 'paid_by' => $payer->id, 'paid_at' => now(),
             ]);
             $this->ledger->record([
-                'movement_type' => 'supplier_payment', 'from_custody' => 'general_cash', 'to_custody' => 'external',
+                'movement_type' => 'supplier_payment', 'from_custody' => \App\Services\FinanceCashLedgerService::DISBURSEMENT, 'to_custody' => 'external',
                 'amount' => $amount, 'source_type' => 'supplier_payment', 'source_id' => $payment->id,
                 'source_key' => 'supplier-payment:'.$payment->id,
                 'source_reference' => $locked->supplier_name.' · '.$locked->invoice_number,

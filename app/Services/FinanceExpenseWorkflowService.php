@@ -349,14 +349,14 @@ class FinanceExpenseWorkflowService
             }
 
             $payment = FinanceExpensePayment::query()->create([
-                'expense_request_id' => $locked->id, 'amount' => $amount, 'custody_account' => 'general_cash',
+                'expense_request_id' => $locked->id, 'amount' => $amount, 'custody_account' => \App\Services\FinanceCashLedgerService::DISBURSEMENT,
                 'stock_location_id' => null,
                 'payment_reference' => $reference, 'proof_path' => null,
                 'paid_by' => $payer->id, 'paid_at' => now(),
             ]);
             $isStaffLoan = $locked->staff_user_id && $locked->staff_advance_type === 'loan';
             $this->ledger->record([
-                'movement_type' => $isStaffLoan ? 'staff_loan_disbursed' : 'expense_payment', 'from_custody' => 'general_cash', 'to_custody' => 'external',
+                'movement_type' => $isStaffLoan ? 'staff_loan_disbursed' : 'expense_payment', 'from_custody' => \App\Services\FinanceCashLedgerService::DISBURSEMENT, 'to_custody' => 'external',
                 'amount' => $amount, 'stock_location_id' => null,
                 'source_type' => $isStaffLoan ? 'staff_loan_disbursement' : 'expense_payment', 'source_id' => $payment->id,
                 'source_key' => ($isStaffLoan ? 'staff-loan-disbursement:' : 'expense-payment:').$payment->id,
@@ -399,9 +399,9 @@ class FinanceExpenseWorkflowService
                 $settlement->update(['reference' => sprintf('COM-%s-%06d', now()->format('Y'), $settlement->id)]);
                 $this->audit->record($settlement, 'commission_settled', null, $settlement->fresh()->toArray());
             }
-            $this->audit->record($locked, 'payment_recorded', null, ['amount' => $amount, 'custody' => 'general_cash', 'paid_amount' => $locked->paid_amount]);
+            $this->audit->record($locked, 'payment_recorded', null, ['amount' => $amount, 'custody' => \App\Services\FinanceCashLedgerService::DISBURSEMENT, 'paid_amount' => $locked->paid_amount]);
             $locked->requester?->notify(new FinanceWorkflowNotification(
-                'Fonds remis depuis la caisse générale',
+                'Fonds remis depuis la sous-caisse générale',
                 number_format($amount, 0, ',', ' ').' F ont été remis pour '.$locked->reference.'. Après l’achat, ajoute les reçus dans le dossier.',
                 route('finance.expenses.show', $locked->id),
                 'payments',
@@ -429,7 +429,7 @@ class FinanceExpenseWorkflowService
 
         $cashier->notify(new FinanceWorkflowNotification(
             'Dépense autorisée à remettre',
-            'La dépense '.$expense->reference.' est validée. Prépare la remise depuis la caisse générale.',
+            'La dépense '.$expense->reference.' est validée. Prépare la remise depuis la sous-caisse générale.',
             route('finance.expenses.show', $expense->id),
             'payments',
         ));

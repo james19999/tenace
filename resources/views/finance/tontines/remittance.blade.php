@@ -36,7 +36,7 @@
                 <label>Note sur la remise (facultatif)
                     <textarea class="form-control" name="cash_note" rows="3" maxlength="1000" placeholder="Précision utile sur la remise">{{ old('cash_note') }}</textarea>
                 </label>
-                <label class="tontine-remittance-confirm"><input type="checkbox" name="cash_confirmed" value="1" @checked(old('cash_confirmed')) required><span>Je confirme avoir remis {{ number_format($contributionRequest->amount, 0, ',', ' ') }} F à {{ $contributionRequest->requester?->name ?? 'la personne chargée' }} depuis la caisse générale.</span></label>
+                <label class="tontine-remittance-confirm"><input type="checkbox" name="cash_confirmed" value="1" @checked(old('cash_confirmed')) required><span>Je confirme avoir remis {{ number_format($contributionRequest->amount, 0, ',', ' ') }} F à {{ $contributionRequest->requester?->name ?? 'la personne chargée' }} depuis la sous-caisse générale.</span></label>
                 <div class="tontine-remittance-actions"><a class="btn btn-outline-primary" href="{{ route('finance.expenses.index', ['cashier_tab' => 'tontines']) }}">Annuler</a><button class="btn btn-primary" type="submit">Confirmer la remise et débiter la caisse</button></div>
             </form>
         </section>

@@ -477,7 +477,7 @@ class EmployeePayrollController extends Controller
             if ($netSalaryAmount > 0) {
                 $movement = $ledger->record([
                     'movement_type' => 'salary_payment',
-                    'from_custody' => 'general_cash',
+                    'from_custody' => \App\Services\FinanceCashLedgerService::DISBURSEMENT,
                     'to_custody' => 'external',
                     'amount' => $netSalaryAmount,
                     'source_type' => 'employee_payroll_payment',

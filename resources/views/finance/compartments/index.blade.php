@@ -14,7 +14,7 @@
         <article><span>Encaissements réels · ce mois</span><strong>{{ number_format($realReceipts, 0, ',', ' ') }} F</strong></article>
         @if(auth()->user()->isAdmin())<article><span>Fonds à répartir</span><strong>{{ number_format($summary['unallocated_balance'], 0, ',', ' ') }} F</strong></article>@endif
         <article><span>Dépenses payées · ce mois</span><strong>{{ number_format($expenses, 0, ',', ' ') }} F</strong></article>
-        @if(auth()->user()->isAdmin())<article><span>Solde physique caisse générale</span><strong>{{ number_format($summary['cash_balance'], 0, ',', ' ') }} F</strong></article>@endif
+        @if(auth()->user()->isAdmin())<article><span>Trésorerie du siège</span><strong>{{ number_format($summary['cash_balance'], 0, ',', ' ') }} F</strong><small>Caisse générale {{ number_format($summary['general_cash_balance'], 0, ',', ' ') }} F · sous-caisse {{ number_format($summary['disbursement_cash_balance'], 0, ',', ' ') }} F</small></article>@endif
     </section>
 
     @if(! $summary['percentages_configured'])

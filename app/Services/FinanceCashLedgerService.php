@@ -13,7 +13,19 @@ use Illuminate\Validation\ValidationException;
 
 class FinanceCashLedgerService
 {
-    private const CUSTODIES = ['external', 'shop', 'transit', 'general_cash'];
+    /** Main safe of the head office, funded by the shops and managed by the DG. */
+    public const GENERAL = 'general_cash';
+
+    /** Sub general cash: funded by the DG from the general cash; every payment leaves from it. */
+    public const DISBURSEMENT = 'disbursement_cash';
+
+    /** Both head-office tills: moving money between them is neither a receipt nor an expense. */
+    public const HEAD_OFFICE = [self::GENERAL, self::DISBURSEMENT];
+
+    /** Tills with a daily count. */
+    public const COUNTED = [self::GENERAL, self::DISBURSEMENT];
+
+    private const CUSTODIES = ['external', 'shop', 'transit', self::GENERAL, self::DISBURSEMENT];
 
     public function record(array $attributes): FinanceCashMovement
     {
@@ -35,12 +47,12 @@ class FinanceCashLedgerService
                 throw ValidationException::withMessages(['amount' => 'Le mouvement de caisse est invalide.']);
             }
 
-            if (in_array('general_cash', [$from, $to], true)) {
+            foreach (array_values(array_intersect(self::COUNTED, array_unique([$from, $to]))) as $countedCustody) {
                 $movementAt = \Illuminate\Support\Carbon::parse($attributes['occurred_at']);
                 $movementDate = $movementAt->toDateString();
-                $awaitingReview = FinanceCashClosure::query()->whereDate('closing_date', $movementDate)
+                $awaitingReview = FinanceCashClosure::query()->forCustody($countedCustody)->whereDate('closing_date', $movementDate)
                     ->where('status', 'awaiting_review')->exists();
-                $closedClosure = FinanceCashClosure::query()->whereDate('closing_date', $movementDate)
+                $closedClosure = FinanceCashClosure::query()->forCustody($countedCustody)->whereDate('closing_date', $movementDate)
                     ->where('status', 'closed')->orderByDesc('reviewed_at')->first();
                 $isApprovedClosureAdjustment = ($attributes['source_type'] ?? null) === 'finance_cash_closure'
                     && ! empty($attributes['source_id'])
@@ -52,7 +64,9 @@ class FinanceCashLedgerService
                 $beforeValidatedCount = $closedClosure
                     && ($closedClosure->reviewed_at === null || ! $movementAt->greaterThan($closedClosure->reviewed_at));
                 if (($awaitingReview || $beforeValidatedCount) && ! $isApprovedClosureAdjustment) {
-                    throw ValidationException::withMessages(['amount' => 'Ce mouvement est antérieur au dernier comptage validé ou à son contrôle. La caisse reste ouverte pour les nouvelles opérations après validation.']);
+                    throw ValidationException::withMessages(['amount' => $awaitingReview
+                        ? 'Le comptage du jour de la '.self::label($countedCustody).' attend le contrôle du DG : les mouvements reprendront après sa validation.'
+                        : 'Ce mouvement est antérieur au dernier comptage validé de la '.self::label($countedCustody).'. La caisse reste ouverte pour les nouvelles opérations après validation.']);
                 }
             }
 
@@ -74,7 +88,9 @@ class FinanceCashLedgerService
                 $balance = $this->balance($from, $attributes['stock_location_id'] ?? null, $attributes['remittance_id'] ?? null);
                 if ($balance < $amount) {
                     throw ValidationException::withMessages([
-                        'amount' => 'Le solde disponible dans cette caisse est insuffisant. Solde actuel : '.number_format($balance, 0, ',', ' ').' F.',
+                        'amount' => $from === self::DISBURSEMENT
+                            ? 'Le solde de la sous-caisse générale est insuffisant : '.number_format($balance, 0, ',', ' ').' F disponibles pour '.number_format($amount, 0, ',', ' ').' F à payer. Demande un approvisionnement au DG (Comptabilité → Sous-caisse générale).'
+                            : 'Le solde disponible dans cette caisse est insuffisant. Solde actuel : '.number_format($balance, 0, ',', ' ').' F.',
                     ]);
                 }
             }
@@ -89,6 +105,21 @@ class FinanceCashLedgerService
 
             return $movement->fresh();
         });
+    }
+
+    public static function label(string $custody): string
+    {
+        return match ($custody) {
+            self::DISBURSEMENT => 'sous-caisse générale',
+            self::GENERAL => 'caisse générale',
+            default => \App\Support\FinanceDisplayLabels::custody($custody),
+        };
+    }
+
+    /** Money held at the head office: general cash + sub general cash. */
+    public function headOfficeBalance(): int
+    {
+        return $this->balance(self::GENERAL) + $this->balance(self::DISBURSEMENT);
     }
 
     public function balance(string $custody, ?int $locationId = null, ?int $remittanceId = null): int
@@ -299,6 +330,7 @@ class FinanceCashLedgerService
     {
         return match ($custody) {
             'general_cash' => 'general_cash',
+            'disbursement_cash' => 'disbursement_cash',
             'shop' => isset($attributes['stock_location_id']) ? 'shop:'.$attributes['stock_location_id'] : null,
             'transit' => isset($attributes['remittance_id']) ? 'transit:'.$attributes['remittance_id'] : null,
             default => null,
