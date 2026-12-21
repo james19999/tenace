@@ -514,6 +514,12 @@
                         <span class="text">Suivi grossistes</span>
                     </a>
                 </li>
+                <li>
+                    <a href="{{ route('commercial-manager.couriers.create') }}" class="{{ $active('commercial-manager.couriers.*') }}">
+                        <span class="icon material-icons">two_wheeler</span>
+                        <span class="text">Livreurs</span>
+                    </a>
+                </li>
             @elseif(Auth::user()->user_type == 'VDS')
                 <li>
                     <a href="#vdsHistoryCollapse" class="{{ $active('history', 'ordered-list-orderer', 'order-report-list', 'order-cancel-list') }}" data-toggle="collapse">

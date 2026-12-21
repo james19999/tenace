@@ -64,6 +64,48 @@ class LivreurController extends Controller
         ]);
     }
 
+    public function createCommercialManagerCourier()
+    {
+        abort_unless(in_array(auth()->user()?->user_type, [User::ROLE_ADMIN, User::ROLE_COMMERCIAL_MANAGER], true), 403);
+
+        return view('livreurs.commercial-create');
+    }
+
+    public function storeCommercialManagerCourier(Request $request)
+    {
+        abort_unless(in_array($request->user()?->user_type, [User::ROLE_ADMIN, User::ROLE_COMMERCIAL_MANAGER], true), 403);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'phone' => ['required', 'string', 'max:32', 'unique:users,phone'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'adresse' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $actor = $request->user();
+        $shopLocationId = StockLocation::query()
+            ->whereKey($actor->primary_stock_location_id)
+            ->where('type', 'shop')
+            ->where('is_active', true)
+            ->value('id') ?? $this->defaultGeneralShopLocationId();
+
+        User::query()->create([
+            'name' => trim($data['name']),
+            'email' => strtolower(trim($data['email'])),
+            'phone' => trim($data['phone']),
+            'adresse' => filled($data['adresse'] ?? null) ? trim($data['adresse']) : null,
+            'password' => Hash::make($data['password']),
+            'user_type' => User::ROLE_LIVREUR,
+            'active' => true,
+            'country_code' => $actor->country_code ?: 'TG',
+            'primary_stock_location_id' => $shopLocationId,
+        ]);
+
+        return redirect()->route('commercial-manager.couriers.create')
+            ->with('success', 'Le compte livreur a été créé. Il peut maintenant se connecter et partager sa position.');
+    }
+
     /**
      * Store a newly created resource in storage.
      */

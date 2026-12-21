@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Finance;
 
 use App\Http\Controllers\Controller;
 use App\Models\FinanceSupplierInvoice;
+use App\Models\FinanceSupplierPayment;
 use App\Models\FinanceGeneralCashSetting;
 use App\Models\StockReceipt;
 use App\Models\User;
@@ -30,7 +31,17 @@ class FinanceSupplierInvoiceController extends Controller
                 ->orWhere('supplier_invoice_number', 'like', '%'.$request->string('search').'%')))
             ->latest('invoice_date')->latest('id');
 
-        return view('finance.suppliers.index', ['invoices' => $query->paginate(15)->withQueryString(), 'isAssignedCashier' => $isAssignedCashier]);
+        $paymentHistory = FinanceSupplierPayment::query()
+            ->with(['invoice', 'payer'])
+            ->latest('paid_at')
+            ->paginate(15, ['*'], 'supplier_payment_history_page')
+            ->withQueryString();
+
+        return view('finance.suppliers.index', [
+            'invoices' => $query->paginate(15)->withQueryString(),
+            'paymentHistory' => $paymentHistory,
+            'isAssignedCashier' => $isAssignedCashier,
+        ]);
     }
 
     public function create(Request $request): View

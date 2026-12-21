@@ -454,6 +454,12 @@ class FinanceController extends Controller
                 ->where('requested_by', '<>', $user->id)
                 ->latest('director_decided_at')->paginate(10, ['*'], 'cashier_expense_page')->withQueryString()
             : null;
+        $cashierPaidExpenses = $isAssignedCashier
+            ? FinanceExpenseRequest::query()->with(['location', 'requester', 'payments.payer'])
+                ->where('paid_amount', '>', 0)
+                ->where('requested_by', '<>', $user->id)
+                ->latest('paid_at')->paginate(15, ['*'], 'cashier_paid_expense_page')->withQueryString()
+            : null;
         $cashierPayableExpenseCount = $isAssignedCashier
             ? FinanceExpenseRequest::query()->whereIn('status', ['authorized_to_pay', 'partially_paid'])->where('requested_by', '<>', $user->id)->count()
             : 0;
@@ -488,6 +494,7 @@ class FinanceController extends Controller
             'cashierPurchaseRequests' => $cashierPurchaseRequests,
             'cashierPurchaseReceiptRequests' => $cashierPurchaseReceiptRequests,
             'cashierPayableExpenses' => $cashierPayableExpenses,
+            'cashierPaidExpenses' => $cashierPaidExpenses,
             'cashierPayableExpenseCount' => $cashierPayableExpenseCount,
             'cashierPayableExpenseAmount' => $cashierPayableExpenseAmount,
             'cashierTontineRequests' => $cashierTontineRequests,

@@ -406,6 +406,8 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['role:ADMINUSER,RCM'])->group(function () {
         Route::get('/suivi-grossistes', [WholesaleCustomerMonitoringController::class, 'index'])->name('wholesale-monitoring.index');
         Route::get('/suivi-grossistes/{customer}', [WholesaleCustomerMonitoringController::class, 'show'])->name('wholesale-monitoring.show');
+        Route::get('/responsable-commercial/livreurs/nouveau', [LivreurController::class, 'createCommercialManagerCourier'])->name('commercial-manager.couriers.create');
+        Route::post('/responsable-commercial/livreurs', [LivreurController::class, 'storeCommercialManagerCourier'])->name('commercial-manager.couriers.store');
     });
 
     Route::middleware(['role:ADMINUSER,MNG,SCR'])->group(function () {

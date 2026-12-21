@@ -69,6 +69,15 @@ class FinanceTontineController extends Controller
             ? FinanceTontineContributionRequest::query()->with(['tontine', 'requester'])
                 ->where('status', 'awaiting_payment')->orderBy('requested_at')->paginate(12, ['*'], 'tontine_requests_page')->withQueryString()
             : null;
+        $paidContributions = FinanceTontineMovement::query()
+            ->with(['tontine', 'creator', 'contributionRequest.requester'])
+            ->where('type', 'contribution')
+            ->when(! $user->isAdmin() && ! $isGeneralCashier, fn (Builder $scope) => $scope->whereHas(
+                'tontine.assignees', fn (Builder $assignees) => $assignees->whereKey($user->id)
+            ))
+            ->latest('occurred_at')
+            ->paginate(12, ['*'], 'tontine_paid_page')
+            ->withQueryString();
 
         return view('finance.tontines.index', [
             'tontines' => $tontines,
@@ -76,6 +85,7 @@ class FinanceTontineController extends Controller
             'canManage' => $user->isAdmin(),
             'isGeneralCashier' => (bool) $isGeneralCashier,
             'pendingContributionRequests' => $pendingContributionRequests,
+            'paidContributions' => $paidContributions,
         ]);
     }
 

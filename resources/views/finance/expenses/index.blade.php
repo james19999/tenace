@@ -38,13 +38,16 @@
             <article><span>Dépenses autorisées à remettre</span><strong>{{ $cashierPayableExpenseCount }}</strong><small>{{ number_format($cashierPayableExpenseAmount,0,',',' ') }} F restants</small></article>
             <article><span>Achats de matériel à remettre</span><strong>{{ $cashierPurchaseCount }}</strong><small>{{ number_format($cashierPurchaseAmount,0,',',' ') }} F autorisés</small></article>
         </section>
-        @php($cashierQueueTab = request()->query('cashier_tab') === 'tontines' ? 'tontines' : 'expenses')
+        @php($cashierQueueTab = in_array(request()->query('cashier_tab'), ['tontines', 'history'], true) ? request()->query('cashier_tab') : 'expenses')
         <nav class="cashier-queue-tabs" aria-label="Files de remise">
             <a class="{{ $cashierQueueTab === 'expenses' ? 'is-active' : '' }}" href="{{ request()->fullUrlWithQuery(['cashier_tab' => 'expenses']) }}" @if($cashierQueueTab === 'expenses') aria-current="page" @endif>
                 Dépenses et avances <span>{{ $cashierPayableExpenseCount }}</span>
             </a>
             <a class="{{ $cashierQueueTab === 'tontines' ? 'is-active' : '' }}" href="{{ request()->fullUrlWithQuery(['cashier_tab' => 'tontines']) }}" @if($cashierQueueTab === 'tontines') aria-current="page" @endif>
                 Cotisations de tontine <span>{{ $cashierTontineRequests->total() }}</span>
+            </a>
+            <a class="{{ $cashierQueueTab === 'history' ? 'is-active' : '' }}" href="{{ request()->fullUrlWithQuery(['cashier_tab' => 'history']) }}" @if($cashierQueueTab === 'history') aria-current="page" @endif>
+                Historique des paiements <span>{{ $cashierPaidExpenses->total() }}</span>
             </a>
         </nav>
         @if($cashierQueueTab === 'expenses')
@@ -56,6 +59,17 @@
                     @empty<tr><td colspan="5" class="text-center text-muted py-4">Aucune dépense autorisée n’attend de remise.</td></tr>@endforelse
                 </tbody></table></div>
                 @if($cashierPayableExpenses->hasPages()){{ $cashierPayableExpenses->links() }}@endif
+            </section>
+        @elseif($cashierQueueTab === 'history')
+            <section class="finance-panel cashier-pay-queue">
+                <div class="cashier-purchases-head"><div><h2>Historique des dépenses et avances payées</h2><p>Retrouve les demandes pour lesquelles une remise a déjà été enregistrée, y compris les paiements partiels.</p></div><strong>{{ $cashierPaidExpenses->total() }} dossier(s)</strong></div>
+                <div class="table-responsive"><table class="table finance-table"><thead><tr><th>Demandeur / référence</th><th>Bénéficiaire / motif</th><th>Payé / montant demandé</th><th>Dernière remise</th><th>Payé par</th><th>Statut</th><th></th></tr></thead><tbody>
+                    @forelse($cashierPaidExpenses as $paidExpense)
+                        @php($lastPayment = $paidExpense->payments->last())
+                        <tr><td><strong>{{ $paidExpense->requester?->name ?? '—' }}</strong><small class="d-block">{{ $paidExpense->reference }} · {{ $paidExpense->created_at?->format('d/m/Y') }}</small></td><td>{{ $paidExpense->beneficiary }}<small class="d-block">{{ $paidExpense->staff_advance_type === 'loan' ? 'Prêt au personnel' : ($paidExpense->staff_advance_type === 'salary_advance' ? 'Avance sur salaire' : $paidExpense->category_name) }} · {{ \Illuminate\Support\Str::limit($paidExpense->description, 72) }}</small></td><td><strong>{{ number_format((int) $paidExpense->paid_amount,0,',',' ') }} F</strong><small class="d-block">sur {{ number_format((int) $paidExpense->amount,0,',',' ') }} F</small></td><td>{{ ($lastPayment?->paid_at ?? $paidExpense->paid_at)?->format('d/m/Y à H:i') ?? '—' }}</td><td>{{ $lastPayment?->payer?->name ?? '—' }}</td><td><span class="badge {{ $paidExpense->status === 'paid' ? 'badge-success' : 'badge-warning' }}">{{ \App\Support\FinanceDisplayLabels::status($paidExpense->status) }}</span></td><td><a class="btn btn-sm btn-outline-primary" href="{{ route('finance.expenses.show',$paidExpense) }}">Voir le dossier</a></td></tr>
+                    @empty<tr><td colspan="7" class="text-center text-muted py-4">Aucun paiement enregistré pour le moment.</td></tr>@endforelse
+                </tbody></table></div>
+                @if($cashierPaidExpenses->hasPages()){{ $cashierPaidExpenses->links() }}@endif
             </section>
         @else
             <section class="finance-panel cashier-tontine-queue">
