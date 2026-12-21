@@ -241,6 +241,40 @@ class CourierWeeklyBonusController extends Controller
         return back()->with('success', $data['decision'] === 'approved' ? 'Primes approuvées par le manager. Les livreurs peuvent maintenant demander leur retrait.' : 'Calcul rejeté. Le responsable boutique peut corriger puis soumettre à nouveau.');
     }
 
+    public function removeLegacyDirectorApproval(Request $request, int $week)
+    {
+        abort_unless($request->user()->isAdmin(), 403);
+
+        DB::transaction(function () use ($request, $week): void {
+            $period = DB::table('courier_bonus_weeks')->where('id', $week)->lockForUpdate()->first();
+            abort_unless($period, 404);
+            abort_unless(
+                in_array($period->status, ['approved', 'rejected'], true)
+                    && (int) $period->decided_by === (int) $request->user()->id,
+                409,
+                'Tu peux retirer uniquement une ancienne décision que tu as prise toi-même.'
+            );
+
+            DB::table('courier_bonus_weeks')->where('id', $period->id)->update([
+                'status' => 'manager_validated',
+                'decided_by' => null,
+                'decided_at' => null,
+                'decision_note' => null,
+                'updated_at' => now(),
+            ]);
+            $this->audit(
+                $period->id,
+                'legacy_director_approval_removed',
+                'Ancienne décision du DG retirée à sa demande. Les primes calculées, demandes de retrait et paiements sont conservés.',
+                ['status' => $period->status, 'decided_by' => (int) $period->decided_by, 'decided_at' => $period->decided_at],
+                ['status' => 'manager_validated', 'awards_preserved' => true, 'payouts_preserved' => true]
+            );
+        });
+
+        return redirect()->route('courier-bonuses.index', ['week' => DB::table('courier_bonus_weeks')->where('id', $week)->value('week_start')])
+            ->with('success', 'Ton ancienne validation a été retirée. Les primes, demandes de retrait et paiements restent conservés; la semaine attend maintenant la décision du manager.');
+    }
+
     public function export(int $week): StreamedResponse
     {
         $period = DB::table('courier_bonus_weeks')->where('id', $week)->first();

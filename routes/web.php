@@ -148,6 +148,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/{week}/retards/{order}', [CourierWeeklyBonusController::class, 'saveLateException'])->whereNumber('week')->middleware('role:MNG')->name('late-exceptions.store');
         Route::post('/{week}/valider', [CourierWeeklyBonusController::class, 'validateWeek'])->whereNumber('week')->middleware('role:MNG')->name('validate');
         Route::post('/{week}/decision', [CourierWeeklyBonusController::class, 'decide'])->whereNumber('week')->middleware('role:MNG')->name('decide');
+        Route::post('/{week}/supprimer-validation-dg', [CourierWeeklyBonusController::class, 'removeLegacyDirectorApproval'])->whereNumber('week')->middleware('role:ADMINUSER')->name('remove-director-approval');
         Route::get('/{week}/export', [CourierWeeklyBonusController::class, 'export'])->whereNumber('week')->name('export');
     });
 
