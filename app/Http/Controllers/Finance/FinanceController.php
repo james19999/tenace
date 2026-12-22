@@ -412,7 +412,12 @@ class FinanceController extends Controller
                 'month' => 'Ce mois',
                 default => 'Toute la période',
             };
-        $rows = FinanceExpenseRequest::query()->where(function ($query) use ($isAssignedCashier): void {
+        $defaultExpenseSection = $user->isAdmin() && ! $isAssignedCashier ? 'pending' : 'all';
+        $expenseSection = (string) $request->query('expense_section', $defaultExpenseSection);
+        if (! in_array($expenseSection, ['pending', 'approved', 'all'], true)) {
+            $expenseSection = $defaultExpenseSection;
+        }
+        $expenseRowsBase = FinanceExpenseRequest::query()->where(function ($query) use ($isAssignedCashier): void {
                 $query->whereNull('staff_advance_type')->orWhere('staff_advance_type', '<>', 'loan');
                 if ($isAssignedCashier) {
                     $query->orWhere(fn ($loans) => $loans->where('staff_advance_type', 'loan')->whereIn('status', ['authorized_to_pay', 'partially_paid', 'paid']));
@@ -428,7 +433,13 @@ class FinanceController extends Controller
             ->when($isAssignedCashier && ! $canSeeAll, fn ($query) => $query->where(fn ($scope) => $scope
                 ->where('requested_by', $user->id)
                 ->orWhereIn('status', ['authorized_to_pay', 'partially_paid', 'paid'])
-                ->orWhere('approval_route', 'director_direct')))
+                ->orWhere('approval_route', 'director_direct')));
+        $pendingExpenseCount = (clone $expenseRowsBase)->whereIn('status', ['awaiting_director', 'awaiting_finance'])->count();
+        $approvedExpenseCount = (clone $expenseRowsBase)->whereIn('status', ['authorized_to_pay', 'partially_paid', 'paid'])->count();
+        $allExpenseCount = (clone $expenseRowsBase)->count();
+        $rows = (clone $expenseRowsBase)
+            ->when($expenseSection === 'pending', fn ($query) => $query->whereIn('status', ['awaiting_director', 'awaiting_finance']))
+            ->when($expenseSection === 'approved', fn ($query) => $query->whereIn('status', ['authorized_to_pay', 'partially_paid', 'paid']))
             ->when($request->filled('status'), fn ($query) => $query->where('status', (string) $request->string('status')))
             ->when($request->filled('search'), fn ($query) => $query->where(fn ($scope) => $scope->where('reference', 'like', '%'.$request->string('search').'%')->orWhere('beneficiary', 'like', '%'.$request->string('search').'%')->orWhere('description', 'like', '%'.$request->string('search').'%')->orWhereHas('requester', fn ($requester) => $requester->where('name', 'like', '%'.$request->string('search').'%')->orWhere('phone', 'like', '%'.$request->string('search').'%'))))
             ->latest('created_at')->paginate(15)->withQueryString();
@@ -482,6 +493,10 @@ class FinanceController extends Controller
 
         return view('finance.expenses.index', [
             'expenses' => $rows,
+            'expenseSection' => $expenseSection,
+            'pendingExpenseCount' => $pendingExpenseCount,
+            'approvedExpenseCount' => $approvedExpenseCount,
+            'allExpenseCount' => $allExpenseCount,
             'canSeeAll' => $canSeeAll,
             'cashSetting' => $cashSetting,
             'cashiers' => $cashiers,
