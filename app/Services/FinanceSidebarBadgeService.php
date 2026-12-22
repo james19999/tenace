@@ -53,16 +53,14 @@ class FinanceSidebarBadgeService
         if ($isCashier && ! $isAdmin) {
             $expenses->where(function ($query) use ($user, $isAccountant, $isManager, $shopIds): void {
                 $query->whereIn('status', ['authorized_to_pay', 'partially_paid'])
-                    ->orWhere(fn ($requested) => $requested->where('requested_by', $user->id)->whereIn('status', ['awaiting_finance', 'awaiting_director']));
-                if ($isAccountant) {
-                    $query->orWhere(fn ($review) => $review->where('status', 'awaiting_finance')->where('requested_by', '<>', $user->id));
-                }
+                    ->orWhere(fn ($requested) => $requested->where('requested_by', $user->id)->where('status', 'awaiting_director'));
                 if ($isManager) {
                     $query->orWhere(fn ($shopPayable) => $shopPayable->whereIn('stock_location_id', $shopIds)->whereIn('status', ['authorized_to_pay', 'partially_paid']));
                 }
             });
         } elseif ($isAccountant) {
-            $expenses->where('status', 'awaiting_finance')->where('requested_by', '<>', $user->id);
+            $expenses->where('requested_by', $user->id)
+                ->whereIn('status', ['awaiting_director', 'authorized_to_pay', 'partially_paid']);
         } elseif ($isAdmin) {
             $expenses->where(function ($query) use ($user): void {
                 $query->where(fn ($pending) => $pending->where('status', 'awaiting_director')->where('requested_by', '<>', $user->id))
@@ -71,11 +69,11 @@ class FinanceSidebarBadgeService
         } elseif ($isManager) {
             $expenses->where(function ($query) use ($shopIds, $user): void {
                 $query->where(fn ($payable) => $payable->whereIn('stock_location_id', $shopIds)->whereIn('status', ['authorized_to_pay', 'partially_paid']))
-                    ->orWhere(fn ($requested) => $requested->where('requested_by', $user->id)->whereIn('status', ['awaiting_finance', 'awaiting_director']));
+                    ->orWhere(fn ($requested) => $requested->where('requested_by', $user->id)->where('status', 'awaiting_director'));
             });
         } else {
             $expenses->where('requested_by', $user->id)
-                ->whereIn('status', ['awaiting_finance', 'awaiting_director', 'authorized_to_pay', 'partially_paid']);
+                ->whereIn('status', ['awaiting_director', 'authorized_to_pay', 'partially_paid']);
         }
 
         $invoices = FinanceSupplierInvoice::query();

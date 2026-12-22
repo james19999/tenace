@@ -20,8 +20,6 @@ use Illuminate\Validation\ValidationException;
 
 class FinanceExpenseWorkflowService
 {
-    private const DIRECTOR_APPROVAL_THRESHOLD = 50000;
-
     public function __construct(
         private readonly FinanceCashLedgerService $ledger,
         private readonly FinanceAuditService $audit,
@@ -52,10 +50,10 @@ class FinanceExpenseWorkflowService
             }
         }
 
-        $accountantRequestNeedsDirector = $requester->isAccountant() && empty($data['staff_advance_type']);
+        $adminRequester = $requester->isAdmin();
 
         try {
-        return DB::transaction(function () use ($data, $requester, $directlyAuthorizedByDirector, $notifyCashier, $requiresDirectorReview, $accountantRequestNeedsDirector): FinanceExpenseRequest {
+        return DB::transaction(function () use ($data, $requester, $directlyAuthorizedByDirector, $notifyCashier, $requiresDirectorReview, $adminRequester): FinanceExpenseRequest {
             $category = ! empty($data['category_id'])
                 ? TypeExpensive::query()->findOrFail($data['category_id'])
                 : (! empty($data['staff_advance_type']) || ! empty($data['commission_user_id'])
@@ -63,13 +61,11 @@ class FinanceExpenseWorkflowService
                     : throw ValidationException::withMessages(['category_id' => 'Choisis une catégorie de dépense existante.']));
             $status = $directlyAuthorizedByDirector
                 ? 'authorized_to_pay'
-                : (($requiresDirectorReview || $accountantRequestNeedsDirector) ? 'awaiting_director' : 'awaiting_finance');
+                : 'awaiting_director';
             $compartmentKey = $this->compartmentKeyForExpense($category->name, $data, $requester);
             $approvalRoute = $directlyAuthorizedByDirector || $requiresDirectorReview
                 ? 'director_direct'
-                : ($accountantRequestNeedsDirector
-                    ? 'accountant_director'
-                    : ((int) $data['amount'] > self::DIRECTOR_APPROVAL_THRESHOLD ? 'finance_and_director' : 'finance'));
+                : ($adminRequester ? 'director_direct' : 'director_only');
             $expense = FinanceExpenseRequest::query()->create([
                 'reference' => 'TMP-'.Str::uuid(),
                 'stock_location_id' => $data['stock_location_id'] ?? null,
@@ -124,19 +120,16 @@ class FinanceExpenseWorkflowService
                     'request_quote',
                 ));
             } elseif (! $directlyAuthorizedByDirector) {
-                $reviewers = (! empty($data['staff_advance_type']) || $accountantRequestNeedsDirector)
-                    ? User::query()->where('user_type', User::ROLE_ADMIN)
-                    : User::query()->where('user_type', User::ROLE_ACCOUNTANT);
+                $reviewers = User::query()->where('user_type', User::ROLE_ADMIN);
+                $isStaffAdvance = ! empty($data['staff_advance_type']);
                 Notification::send(
                     $reviewers->where('active', true)->where('id', '<>', $requester->id)->get(),
                     new FinanceWorkflowNotification(
-                        ! empty($data['staff_advance_type']) ? 'Demande d’avance d’un employé' : ($accountantRequestNeedsDirector ? 'Dépense du comptable à valider' : 'Dépense à contrôler'),
-                        ! empty($data['staff_advance_type'])
-                            ? 'Un employé demande une avance sur salaire : '.$expense->reference.'.'
-                            : ($accountantRequestNeedsDirector
-                                ? 'Une demande de dépense déposée par le comptable attend la décision du DG : '.$expense->reference.'.'
-                                : 'Une demande de dépense attend le contrôle financier : '.$expense->reference.'.'),
-                        ! empty($data['staff_advance_type']) ? route('finance.management.index', ['tab' => 'team']) : route('finance.expenses.show', $expense->id),
+                        $isStaffAdvance ? 'Demande de financement d’un employé' : 'Dépense à valider par le DG',
+                        $isStaffAdvance
+                            ? 'Un employé demande '.($data['staff_advance_type'] === 'loan' ? 'un prêt' : 'une avance').'. Décision requise : '.$expense->reference.'.'
+                            : 'Une demande de dépense attend ta décision. Aucun paiement n’a encore été effectué : '.$expense->reference.'.',
+                        $isStaffAdvance ? route('finance.management.index', ['tab' => 'team']) : route('finance.expenses.show', $expense->id),
                         'request_quote',
                     ),
                 );
@@ -181,62 +174,6 @@ class FinanceExpenseWorkflowService
         return 'exploitation';
     }
 
-    public function financeDecision(FinanceExpenseRequest $expense, User $financeUser, string $decision, ?string $comment): FinanceExpenseRequest
-    {
-        abort_unless(in_array($decision, ['approved', 'rejected'], true), 422);
-        abort_unless($financeUser->isAccountant(), 403);
-        if ($decision === 'rejected' && ! trim((string) $comment)) {
-            throw ValidationException::withMessages(['comment' => 'Indique le motif du refus pour informer le demandeur.']);
-        }
-        abort_if((int) $expense->requested_by === (int) $financeUser->id, 403, 'Tu ne peux pas approuver ta propre demande.');
-        abort_unless($expense->status === 'awaiting_finance', 409);
-
-        return DB::transaction(function () use ($expense, $financeUser, $decision, $comment): FinanceExpenseRequest {
-            $locked = FinanceExpenseRequest::query()->lockForUpdate()->findOrFail($expense->id);
-            abort_unless($locked->status === 'awaiting_finance', 409);
-            $before = $locked->only(['status', 'finance_reviewed_by', 'finance_reviewed_at']);
-            $locked->finance_reviewed_by = $financeUser->id;
-            $locked->finance_reviewed_at = now();
-            $locked->finance_comment = $comment;
-            $locked->status = $decision === 'approved'
-                ? (! empty($locked->staff_advance_type) || (int) $locked->amount > self::DIRECTOR_APPROVAL_THRESHOLD ? 'awaiting_director' : 'authorized_to_pay')
-                : 'rejected';
-            $locked->save();
-
-            FinanceExpenseApproval::query()->create([
-                'expense_request_id' => $locked->id, 'stage' => 'finance', 'decision' => $decision,
-                'decided_by' => $financeUser->id, 'comment' => $comment, 'decided_at' => now(),
-            ]);
-            $this->audit->record($locked, $decision === 'approved' ? 'finance_review_approved' : 'finance_review_rejected', $before, $locked->only(['status', 'finance_reviewed_by', 'finance_reviewed_at']), $comment);
-
-            $message = $decision === 'rejected'
-                ? 'Le responsable financier a rejeté une demande de dépense. Son motif est enregistré.'
-                : ((int) $locked->amount > self::DIRECTOR_APPROVAL_THRESHOLD
-                    ? 'Une dépense de plus de 50 000 F attend la décision du DG.'
-                    : 'Le responsable financier a autorisé une dépense. Elle est signalée au DG.');
-            $this->notifyDirectors($locked, $message);
-            if ($locked->status === 'authorized_to_pay') {
-                $this->notifyGeneralCashier($locked);
-            }
-            $requesterMessage = $decision === 'approved'
-                ? ((int) $locked->amount > self::DIRECTOR_APPROVAL_THRESHOLD
-                    ? 'Le contrôle financier est terminé. La décision du DG est maintenant attendue.'
-                    : 'Le responsable financier a autorisé la dépense. Le DG en a été informé.')
-                : 'Le responsable financier a refusé la demande '.$locked->reference.'. Motif : '.trim((string) $comment);
-            $locked->requester?->notify(new FinanceWorkflowNotification(
-                $decision === 'approved' ? 'Contrôle financier effectué' : 'Demande de dépense rejetée',
-                $requesterMessage,
-                route('finance.expenses.show', $locked->id),
-                'request_quote',
-            ));
-            if ($locked->status === 'authorized_to_pay') {
-                $this->notifyGeneralCashier($locked);
-            }
-
-            return $locked->fresh();
-        });
-    }
-
     public function directorDecision(FinanceExpenseRequest $expense, User $director, string $decision, ?string $comment): FinanceExpenseRequest
     {
         abort_unless(in_array($decision, ['approved', 'rejected'], true), 422);
@@ -244,7 +181,7 @@ class FinanceExpenseWorkflowService
         if ($decision === 'rejected' && ! trim((string) $comment)) {
             throw ValidationException::withMessages(['comment' => 'Indique le motif du refus pour informer le demandeur.']);
         }
-        $directorOnlyRequest = in_array($expense->approval_route, ['accountant_director', 'director_direct'], true);
+        $directorOnlyRequest = in_array($expense->approval_route, ['director_only', 'accountant_director', 'director_direct'], true);
         if ($expense->approval_route === 'director_direct') {
             abort_unless((int) $expense->requested_by === (int) $director->id, 403, 'Seul le DG indiqué sur la demande peut la vérifier.');
         }
@@ -255,13 +192,13 @@ class FinanceExpenseWorkflowService
 
         return DB::transaction(function () use ($expense, $director, $decision, $comment): FinanceExpenseRequest {
             $locked = FinanceExpenseRequest::query()->lockForUpdate()->findOrFail($expense->id);
-            $directorOnlyRequest = in_array($locked->approval_route, ['accountant_director', 'director_direct'], true);
+            $directorOnlyRequest = in_array($locked->approval_route, ['director_only', 'accountant_director', 'director_direct'], true);
             if ($locked->approval_route === 'director_direct') {
                 abort_unless((int) $locked->requested_by === (int) $director->id, 403, 'Seul le DG indiqué sur la demande peut la vérifier.');
             }
             abort_if((int) $locked->requested_by === (int) $director->id && $locked->approval_route !== 'director_direct', 403, 'Tu ne peux pas approuver ta propre demande.');
             abort_unless($locked->status === 'awaiting_director'
-                && ($directorOnlyRequest || ((int) $locked->amount > self::DIRECTOR_APPROVAL_THRESHOLD && $locked->finance_reviewed_at)), 409);
+                && ($directorOnlyRequest || $locked->finance_reviewed_at), 409);
             $before = $locked->only(['status', 'director_decided_by', 'director_decided_at']);
             $locked->director_decided_by = $director->id;
             $locked->director_decided_at = now();

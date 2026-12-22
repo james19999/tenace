@@ -156,7 +156,7 @@ class DashboarController extends Controller
                 $yearEndStats = null;
             }
             $expensesAwaitingDecision = FinanceExpenseRequest::query()
-                ->whereIn('status', ['awaiting_finance', 'awaiting_director'])
+                ->where('status', 'awaiting_director')
                 ->count();
             $supplierInvoicesDue = FinanceSupplierInvoice::query()
                 ->where('status', 'approved')

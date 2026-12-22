@@ -73,7 +73,7 @@ class FinanceManagementController extends Controller
             ->when($advanceSearch !== '', fn ($query) => $query->whereHas('employee', fn ($employee) => $employee->where('name', 'like', '%'.$advanceSearch.'%')))
             ->latest('granted_on')->paginate(20, ['*'], 'advance_page')->withQueryString();
         $pendingEmployeeAdvances = FinanceExpenseRequest::query()->with(['staffMember', 'requester'])
-            ->whereIn('staff_advance_type', ['salary_advance', 'loan'])->whereIn('status', ['awaiting_finance', 'awaiting_director'])->latest('submitted_at')->paginate(10, ['*'], 'staff_advance_page')->withQueryString();
+            ->whereIn('staff_advance_type', ['salary_advance', 'loan'])->where('status', 'awaiting_director')->latest('submitted_at')->paginate(10, ['*'], 'staff_advance_page')->withQueryString();
         $cancelableSalaryAdvances = FinanceExpenseRequest::query()->with('staffMember')
             ->where('staff_advance_type', 'salary_advance')->where('paid_amount', 0)
             ->whereIn('status', ['awaiting_finance', 'awaiting_director', 'authorized_to_pay'])

@@ -147,7 +147,7 @@ class FinanceController extends Controller
             'inTransit' => (int) (clone $visibleRemittances)->sum('handed_over_amount')
                 - (int) (clone $visibleRemittances)->sum('received_amount'),
             'pendingRemittances' => (clone $remittances)->whereIn('status', ['awaiting_collector', 'in_transit', 'discrepancy_open'])->count(),
-            'pendingExpenses' => (clone $expenses)->whereIn('status', ['awaiting_finance', 'awaiting_director'])->count(),
+            'pendingExpenses' => (clone $expenses)->where('status', 'awaiting_director')->count(),
             'supplierPayables' => $supplierPayables,
             'overdueSupplierInvoices' => $overdueSupplierInvoices,
             'canAccessLoans' => $canAccessLoans,
@@ -637,9 +637,7 @@ class FinanceController extends Controller
         $data['justification_note'] = $data['justification_exception'] ?? null;
         $expense = $service->submit($data, $request->user());
 
-        $message = $request->user()->isAccountant()
-            ? 'Demande transmise au DG pour décision. Si elle est autorisée, le caissier général enregistré pourra remettre les fonds.'
-            : 'Demande transmise au responsable financier. Aucun paiement ne peut être fait avant son autorisation.';
+        $message = 'Demande transmise au DG pour décision. Si elle est autorisée, le caissier général enregistré pourra remettre les fonds.';
 
         return redirect()->route('finance.expenses.show', $expense)->with('success', $message);
     }
@@ -661,17 +659,6 @@ class FinanceController extends Controller
             && ! $expense->receipt_received_at;
 
         return view('finance.expenses.show', compact('expense', 'canPayExpense', 'canSubmitReceipt', 'canConfirmReceipt', 'isAssignedCashier'));
-    }
-
-    public function financeDecision(Request $request, FinanceExpenseRequest $expense, FinanceExpenseWorkflowService $service): RedirectResponse
-    {
-        $data = $request->validate([
-            'decision' => ['required', Rule::in(['approved', 'rejected'])],
-            'comment' => ['nullable', 'string', 'max:2000', Rule::requiredIf(fn () => $request->input('decision') === 'rejected')],
-        ]);
-        $service->financeDecision($expense, $request->user(), $data['decision'], $data['comment'] ?? null);
-
-        return back()->with('success', $data['decision'] === 'approved' ? 'Contrôle financier enregistré.' : 'Demande refusée et motif conservé.');
     }
 
     public function directorDecision(Request $request, FinanceExpenseRequest $expense, FinanceExpenseWorkflowService $service): RedirectResponse
