@@ -89,6 +89,64 @@ class FairSalesImportController extends Controller
         ];
         Storage::disk('local')->put(self::TEMP_DIR.'/'.$token.'.json', json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
+        return $this->renderPreview($payload, $token);
+    }
+
+    public function saveMappings(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $this->authorizeUser($user);
+        $data = $request->validate([
+            'token' => ['required', 'uuid'],
+            'lines' => ['required', 'array', 'min:1', 'max:2000'],
+            'lines.*.product_id' => ['required', 'integer', 'exists:products,id'],
+        ]);
+
+        $path = self::TEMP_DIR.'/'.$data['token'].'.json';
+        $payload = Storage::disk('local')->exists($path)
+            ? json_decode((string) Storage::disk('local')->get($path), true)
+            : null;
+        if (! $payload || (int) ($payload['user_id'] ?? 0) !== (int) $user->id || ! isset($payload['rows'])) {
+            return redirect()->route('fair-sales-imports.index')->withErrors(['file' => 'Cet aperçu a expiré. Envoie à nouveau le fichier.']);
+        }
+        abort_unless($this->shopsFor($user)->contains('id', (int) $payload['shop_location_id']), 403);
+        abort_unless(count($data['lines']) === count($payload['rows']), 422, 'Le contenu de l’aperçu a changé. Recharge le fichier.');
+
+        foreach (array_values($payload['rows']) as $index => $row) {
+            $product = Product::query()->findOrFail((int) $data['lines'][$index]['product_id']);
+            $payload['rows'][$index]['product_id'] = (int) $product->id;
+            $payload['rows'][$index]['product_name'] = $product->name;
+        }
+
+        Storage::disk('local')->put($path, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+
+        return redirect()->route('fair-sales-imports.saved-preview', ['token' => $data['token']])
+            ->with('success', 'Correspondances enregistrées. Aucune commande ni vente n’a été validée.');
+    }
+
+    public function savedPreview(Request $request, string $token): View|RedirectResponse
+    {
+        $user = $request->user();
+        $this->authorizeUser($user);
+        abort_unless(Str::isUuid($token), 404);
+
+        $path = self::TEMP_DIR.'/'.$token.'.json';
+        $payload = Storage::disk('local')->exists($path)
+            ? json_decode((string) Storage::disk('local')->get($path), true)
+            : null;
+        if (! $payload || (int) ($payload['user_id'] ?? 0) !== (int) $user->id || ! isset($payload['rows'])) {
+            return redirect()->route('fair-sales-imports.index')->withErrors(['file' => 'Cet aperçu a expiré. Envoie à nouveau le fichier.']);
+        }
+        abort_unless($this->shopsFor($user)->contains('id', (int) $payload['shop_location_id']), 403);
+
+        return $this->renderPreview($payload, $token);
+    }
+
+    private function renderPreview(array $payload, string $token): View
+    {
+        $parsed = $payload['rows'];
+        $shop = StockLocation::query()->findOrFail((int) $payload['shop_location_id']);
+
         $productIds = collect($parsed)->pluck('product_id')->filter()->unique();
         $products = Product::query()->whereIn('id', $productIds)->get(['id', 'name', 'price'])->keyBy('id');
         $previewRows = collect($parsed)->map(function (array $row) use ($products): array {

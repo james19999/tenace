@@ -585,6 +585,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/foire/ventes-import', [\App\Http\Controllers\FairSalesImportController::class, 'index'])->middleware('role:ADMINUSER,MNG,SCR')->name('fair-sales-imports.index');
         Route::get('/foire/ventes-import/modele', [\App\Http\Controllers\FairSalesImportController::class, 'template'])->middleware('role:ADMINUSER,MNG,SCR')->name('fair-sales-imports.template');
         Route::post('/foire/ventes-import/apercu', [\App\Http\Controllers\FairSalesImportController::class, 'preview'])->middleware('role:ADMINUSER,MNG,SCR')->name('fair-sales-imports.preview');
+        Route::get('/foire/ventes-import/apercu/{token}', [\App\Http\Controllers\FairSalesImportController::class, 'savedPreview'])->middleware('role:ADMINUSER,MNG,SCR')->name('fair-sales-imports.saved-preview');
+        Route::post('/foire/ventes-import/correspondances', [\App\Http\Controllers\FairSalesImportController::class, 'saveMappings'])->middleware('role:ADMINUSER,MNG,SCR')->name('fair-sales-imports.mappings');
         Route::post('/foire/ventes-import/confirmer', [\App\Http\Controllers\FairSalesImportController::class, 'confirm'])->middleware('role:ADMINUSER,MNG,SCR')->name('fair-sales-imports.confirm');
         Route::get('shipping/countries/{country}/cities', [CheckController::class, 'shippingCities'])->where('country', '[A-Za-z]{2}')->name('shipping.cities');
         Route::get('product/list', ProductList::class)->name('product');
