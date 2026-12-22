@@ -20,6 +20,19 @@
     </section>
 
     <section class="fsi-card">
+        <div class="fsi-section-head"><span class="material-icons" aria-hidden="true">share</span><div><h2>Correspondances partagées à reprendre</h2><p>Les correspondances enregistrées sont visibles par les administrateurs autorisés pour la boutique concernée.</p></div></div>
+        @if($drafts->isEmpty())
+            <div class="fsi-empty">Aucune correspondance enregistrée en attente.</div>
+        @else
+            <div class="fsi-table-wrap"><table class="fsi-table"><thead><tr><th>Fiche</th><th>Boutique</th><th>Date des ventes</th><th>Transactions</th><th>Lignes</th><th>Enregistrée par</th><th>Action</th></tr></thead><tbody>
+                @foreach($drafts as $draft)
+                    <tr><td><b>{{ $draft['file_name'] }}</b></td><td>{{ $draft['shop_name'] }}</td><td>{{ $draft['sale_date'] ? \Carbon\Carbon::parse($draft['sale_date'])->format('d/m/Y') : '—' }}</td><td>{{ $draft['transaction_count'] }}</td><td>{{ $draft['line_count'] }}</td><td>{{ $draft['saved_by'] }}<small>{{ \Carbon\Carbon::parse($draft['saved_at'])->format('d/m/Y H:i') }}</small></td><td><a class="fsi-button" href="{{ route('fair-sales-imports.saved-preview', ['token' => $draft['token']]) }}">Reprendre l’aperçu</a></td></tr>
+                @endforeach
+            </tbody></table></div>
+        @endif
+    </section>
+
+    <section class="fsi-card">
         <div class="fsi-section-head"><span class="material-icons" aria-hidden="true">history</span><div><h2>Fiches validées</h2><p>Les ventes validées sont enregistrées comme commandes livrées et payées à la date choisie.</p></div></div>
         @if($imports->isEmpty())<div class="fsi-empty">Aucune fiche de foire validée pour le moment.</div>@else
             <div class="fsi-table-wrap"><table class="fsi-table"><thead><tr><th>Référence</th><th>Boutique</th><th>Date des ventes</th><th>Transactions</th><th>Lignes</th><th>Chiffre d’affaires</th><th>Validée par</th></tr></thead><tbody>

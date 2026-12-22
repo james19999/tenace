@@ -36,10 +36,40 @@ class FairSalesImportController extends Controller
             ->orderByDesc('i.sale_date')->orderByDesc('i.id')
             ->limit(100)
             ->get(['i.*', 's.name as shop_name', 'u.name as validator_name']);
+        $allowedShopIds = $shops->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $drafts = collect(Storage::disk('local')->files(self::TEMP_DIR))
+            ->filter(fn (string $file): bool => str_ends_with($file, '.json'))
+            ->map(function (string $file) use ($allowedShopIds, $shops): ?array {
+                try {
+                    $draft = json_decode((string) Storage::disk('local')->get($file), true, 512, JSON_THROW_ON_ERROR);
+                } catch (\Throwable $exception) {
+                    return null;
+                }
+                $shopId = (int) ($draft['shop_location_id'] ?? 0);
+                if (empty($draft['mappings_saved_at']) || ! in_array($shopId, $allowedShopIds, true)) {
+                    return null;
+                }
+
+                $rows = collect($draft['rows'] ?? []);
+                return [
+                    'token' => pathinfo($file, PATHINFO_FILENAME),
+                    'file_name' => $draft['file_name'] ?? basename($file),
+                    'shop_name' => $shops->firstWhere('id', $shopId)?->name ?? 'Boutique',
+                    'sale_date' => $draft['sale_date'] ?? null,
+                    'line_count' => $rows->count(),
+                    'transaction_count' => $rows->pluck('transaction_ref')->unique()->count(),
+                    'saved_by' => $draft['mappings_saved_by_name'] ?? '—',
+                    'saved_at' => $draft['mappings_saved_at'],
+                ];
+            })
+            ->filter()
+            ->sortByDesc('saved_at')
+            ->values();
 
         return view('fair-sales-imports.index', [
             'shops' => $shops,
             'imports' => $imports,
+            'drafts' => $drafts,
             'defaultShopId' => $user->isAdmin() ? $shops->first()?->id : $shops->first()?->id,
         ]);
     }
@@ -106,7 +136,7 @@ class FairSalesImportController extends Controller
         $payload = Storage::disk('local')->exists($path)
             ? json_decode((string) Storage::disk('local')->get($path), true)
             : null;
-        if (! $payload || (int) ($payload['user_id'] ?? 0) !== (int) $user->id || ! isset($payload['rows'])) {
+        if (! $payload || ! isset($payload['rows'])) {
             return redirect()->route('fair-sales-imports.index')->withErrors(['file' => 'Cet aperçu a expiré. Envoie à nouveau le fichier.']);
         }
         abort_unless($this->shopsFor($user)->contains('id', (int) $payload['shop_location_id']), 403);
@@ -117,6 +147,9 @@ class FairSalesImportController extends Controller
             $payload['rows'][$index]['product_id'] = (int) $product->id;
             $payload['rows'][$index]['product_name'] = $product->name;
         }
+        $payload['mappings_saved_at'] = now()->toDateTimeString();
+        $payload['mappings_saved_by'] = (int) $user->id;
+        $payload['mappings_saved_by_name'] = $user->name;
 
         Storage::disk('local')->put($path, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
@@ -134,7 +167,7 @@ class FairSalesImportController extends Controller
         $payload = Storage::disk('local')->exists($path)
             ? json_decode((string) Storage::disk('local')->get($path), true)
             : null;
-        if (! $payload || (int) ($payload['user_id'] ?? 0) !== (int) $user->id || ! isset($payload['rows'])) {
+        if (! $payload || ! isset($payload['rows'])) {
             return redirect()->route('fair-sales-imports.index')->withErrors(['file' => 'Cet aperçu a expiré. Envoie à nouveau le fichier.']);
         }
         abort_unless($this->shopsFor($user)->contains('id', (int) $payload['shop_location_id']), 403);
@@ -199,7 +232,7 @@ class FairSalesImportController extends Controller
         ]);
         $path = self::TEMP_DIR.'/'.$data['token'].'.json';
         $payload = Storage::disk('local')->exists($path) ? json_decode((string) Storage::disk('local')->get($path), true) : null;
-        if (! $payload || (int) ($payload['user_id'] ?? 0) !== (int) $user->id || ! isset($payload['rows'])) {
+        if (! $payload || ! isset($payload['rows'])) {
             return redirect()->route('fair-sales-imports.index')->withErrors(['file' => 'Cet aperçu a expiré. Envoie à nouveau le fichier.']);
         }
         abort_unless($this->shopsFor($user)->contains('id', (int) $payload['shop_location_id']), 403);
