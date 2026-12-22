@@ -13,22 +13,41 @@
 
     <form method="POST" action="{{ route('fair-sales-imports.confirm') }}" id="fairSalesConfirmForm">
         @csrf<input type="hidden" name="token" value="{{ $token }}">
-        <section class="fsip-card"><div class="fsip-card-head"><div><h2>Détail à contrôler</h2><p>Tu peux corriger le produit, le PU et le montant ligne par ligne. Les lignes avec un écart restent visibles.</p></div><button class="fsip-submit" type="submit" @disabled($summary['duplicate_refs']->isNotEmpty())>Valider les {{ $summary['transactions'] }} commandes</button></div>
+        <section class="fsip-card"><div class="fsip-card-head"><div><h2>Détail à contrôler</h2><p>Tu peux corriger le produit, le PU et le montant ligne par ligne. Les lignes avec un écart restent visibles.</p></div><button class="fsip-submit" type="submit" {{ $summary['duplicate_refs']->isNotEmpty() ? 'disabled' : '' }}>Valider les {{ $summary['transactions'] }} commandes</button></div>
             <div class="fsip-table-wrap"><table class="fsip-table"><thead><tr><th>Référence</th><th>Client / téléphone</th><th>Produit</th><th>Qté</th><th>PU fiche</th><th>Prix catalogue</th><th>Total ligne</th><th>Paiement</th></tr></thead><tbody>
             @foreach($rows as $index => $row)
                 <tr>
                     <td><b>{{ $row['transaction_ref'] }}</b><small>Ligne {{ $row['source_row'] }}</small></td>
                     <td>{{ $row['customer_name'] ?: 'Client foire' }}<small>{{ $row['customer_phone'] }}</small></td>
-                    <td><select name="lines[{{ $index }}][product_id]" required>@if(! $row['product_id'] || ! $products->contains('id', (int) $row['product_id']))<option value="" selected>Choisir un produit…</option>@endif @foreach($products as $product)<option value="{{ $product->id }}" @selected((int) $row['product_id'] === (int) $product->id)>{{ $product->name }} · {{ number_format((int) $product->price, 0, ',', ' ') }} F</option>@endforeach</select></td>
+                    <td>
+                        <select name="lines[{{ $index }}][product_id]" required>
+                            @if(! $row['product_id'] || ! $products->contains('id', (int) $row['product_id']))
+                                <option value="" selected>Choisir un produit…</option>
+                            @endif
+                            @foreach($products as $product)
+                                <option value="{{ $product->id }}" {{ (int) $row['product_id'] === (int) $product->id ? 'selected' : '' }}>{{ $product->name }} · {{ number_format((int) $product->price, 0, ',', ' ') }} F</option>
+                            @endforeach
+                        </select>
+                    </td>
                     <td><input type="number" min="1" max="10000" name="lines[{{ $index }}][quantity]" value="{{ $row['quantity'] }}" required></td>
-                    <td><input type="number" min="0" name="lines[{{ $index }}][unit_price]" value="{{ $row['unit_price'] }}" required @class(['has-warning' => ! $row['price_matches']])></td>
-                    <td>{{ number_format($row['catalog_price'], 0, ',', ' ') }} F@if(! $row['price_matches'])<small class="fsip-warn">PU à vérifier</small>@endif</td>
-                    <td><input type="number" min="0" name="lines[{{ $index }}][line_total]" value="{{ $row['line_total'] }}" required @class(['has-warning' => ! $row['line_matches']])>@if(! $row['line_matches'])<small class="fsip-warn">Qté × PU ≠ total</small>@endif</td>
+                    <td><input type="number" min="0" name="lines[{{ $index }}][unit_price]" value="{{ $row['unit_price'] }}" required class="{{ ! $row['price_matches'] ? 'has-warning' : '' }}"></td>
+                    <td>
+                        {{ number_format($row['catalog_price'], 0, ',', ' ') }} F
+                        @if(! $row['price_matches'])
+                            <small class="fsip-warn">PU à vérifier</small>
+                        @endif
+                    </td>
+                    <td>
+                        <input type="number" min="0" name="lines[{{ $index }}][line_total]" value="{{ $row['line_total'] }}" required class="{{ ! $row['line_matches'] ? 'has-warning' : '' }}">
+                        @if(! $row['line_matches'])
+                            <small class="fsip-warn">Qté × PU ≠ total</small>
+                        @endif
+                    </td>
                     <td>{{ $row['payment_method'] }}</td>
                 </tr>
             @endforeach
             </tbody></table></div>
-            <div class="fsip-confirm-bottom"><div><b>À la validation :</b> les commandes seront enregistrées comme livrées et payées au {{ \Carbon\Carbon::parse($payload['sale_date'])->format('d/m/Y') }}. Elles compteront dans le chiffre d’affaires. Aucun mouvement de stock ne sera créé.</div><button class="fsip-submit" id="fairSalesConfirmButton" type="submit" @disabled($summary['duplicate_refs']->isNotEmpty())>Confirmer l’import · {{ number_format($summary['total'], 0, ',', ' ') }} F</button></div>
+            <div class="fsip-confirm-bottom"><div><b>À la validation :</b> les commandes seront enregistrées comme livrées et payées au {{ \Carbon\Carbon::parse($payload['sale_date'])->format('d/m/Y') }}. Elles compteront dans le chiffre d’affaires. Aucun mouvement de stock ne sera créé.</div><button class="fsip-submit" id="fairSalesConfirmButton" type="submit" {{ $summary['duplicate_refs']->isNotEmpty() ? 'disabled' : '' }}>Confirmer l’import · {{ number_format($summary['total'], 0, ',', ' ') }} F</button></div>
         </section>
     </form>
 </main>
