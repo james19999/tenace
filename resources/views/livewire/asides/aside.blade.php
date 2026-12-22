@@ -239,6 +239,7 @@
                         <span class="text">Gestion commande</span>
                     </a>
                 </li>
+                <li><a href="{{ route('fair-sales-imports.index') }}" class="{{ $active('fair-sales-imports.*') }}"><span class="icon material-icons">upload_file</span><span class="text">Ventes de la foire</span></a></li>
 
                 <li>
                     <a href="{{ route('productcart') }}" class="{{ $active('productcart') }}">
@@ -665,6 +666,7 @@
                         <span class="text">Gestion commande</span>
                     </a>
                 </li>
+                <li><a href="{{ route('fair-sales-imports.index') }}" class="{{ $active('fair-sales-imports.*') }}"><span class="icon material-icons">upload_file</span><span class="text">Ventes de la foire</span></a></li>
                 <li>
                     <a href="{{ route('productcart') }}" class="{{ $active('productcart') }}">
                         <span class="icon material-icons">add_shopping_cart</span>
@@ -812,6 +814,7 @@
                         <span class="text">Gestion commande</span>
                     </a>
                 </li>
+                <li><a href="{{ route('fair-sales-imports.index') }}" class="{{ $active('fair-sales-imports.*') }}"><span class="icon material-icons">upload_file</span><span class="text">Ventes de la foire</span></a></li>
                 <li>
                     <a href="{{ route('productcart') }}" class="{{ $active('productcart') }}">
                         <span class="icon material-icons">add_shopping_cart</span>

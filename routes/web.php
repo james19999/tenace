@@ -582,6 +582,10 @@ Route::middleware(['auth'])->group(function () {
     //    (Accessible aux rôles de vente, dont RCM et grossiste historique GRO)
     // -------------------------------------------------------------------------
     Route::middleware(['role:ADMINUSER,MNG,SCR,VDS,PT,CSA,CALLCENTER,RCM,GRO'])->group(function () {
+        Route::get('/foire/ventes-import', [\App\Http\Controllers\FairSalesImportController::class, 'index'])->middleware('role:ADMINUSER,MNG,SCR')->name('fair-sales-imports.index');
+        Route::get('/foire/ventes-import/modele', [\App\Http\Controllers\FairSalesImportController::class, 'template'])->middleware('role:ADMINUSER,MNG,SCR')->name('fair-sales-imports.template');
+        Route::post('/foire/ventes-import/apercu', [\App\Http\Controllers\FairSalesImportController::class, 'preview'])->middleware('role:ADMINUSER,MNG,SCR')->name('fair-sales-imports.preview');
+        Route::post('/foire/ventes-import/confirmer', [\App\Http\Controllers\FairSalesImportController::class, 'confirm'])->middleware('role:ADMINUSER,MNG,SCR')->name('fair-sales-imports.confirm');
         Route::get('shipping/countries/{country}/cities', [CheckController::class, 'shippingCities'])->where('country', '[A-Za-z]{2}')->name('shipping.cities');
         Route::get('product/list', ProductList::class)->name('product');
         Route::get('product/cart', ProductCart::class)->name('productcart');
