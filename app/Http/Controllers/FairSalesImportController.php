@@ -103,6 +103,7 @@ class FairSalesImportController extends Controller
         $existingRefs = DB::table('fair_sales_import_lines')->whereIn('source_reference', $previewRows->pluck('transaction_ref')->unique())->pluck('source_reference')->flip();
         $duplicateRefs = $previewRows->pluck('transaction_ref')->unique()->filter(fn ($ref) => $existingRefs->has($ref))->values();
         $invalidRows = $previewRows->filter(fn (array $row): bool => ! $products->has((int) $row['product_id']));
+        $recognizedRows = $previewRows->reject(fn (array $row): bool => ! $products->has((int) $row['product_id']));
         $summary = [
             'transactions' => $previewRows->pluck('transaction_ref')->unique()->count(),
             'lines' => $previewRows->count(),
@@ -116,7 +117,10 @@ class FairSalesImportController extends Controller
         return view('fair-sales-imports.preview', [
             'token' => $token,
             'payload' => $payload,
-            'rows' => $previewRows,
+            'rowGroups' => [
+                ['label' => 'Produits à identifier', 'rows' => $invalidRows, 'unmatched' => true],
+                ['label' => 'Produits reconnus', 'rows' => $recognizedRows, 'unmatched' => false],
+            ],
             'products' => Product::query()->orderBy('name')->get(['id', 'name', 'price']),
             'summary' => $summary,
             'shop' => $shop,
