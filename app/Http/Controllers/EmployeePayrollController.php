@@ -121,6 +121,19 @@ class EmployeePayrollController extends Controller
         $currentPending = $currentPeriod ? (int) FinanceExpenseRequest::query()->where('staff_payroll_period_id', $currentPeriod->id)
             ->whereIn('status', ['awaiting_finance', 'awaiting_director', 'authorized_to_pay', 'partially_paid'])->sum(DB::raw('amount - paid_amount')) : 0;
         $availableForAdvance = max(0, $currentPeriodSalary - $currentPaid - $currentAdvanced - $currentPending - (int) ($currentPeriod?->carried_forward_out ?? 0));
+        $salaryAdvanceMonthlyCap = $currentPeriod && $profile->monthly_salary
+            ? (int) floor((int) $profile->monthly_salary * 0.30)
+            : 0;
+        $salaryAdvanceAlreadyGranted = $currentPeriod
+            ? (int) FinanceStaffAdvance::query()->active()->where('payroll_period_id', $currentPeriod->id)->where('advance_type', 'salary_advance')->sum('amount')
+            : 0;
+        $salaryAdvancePending = $currentPeriod
+            ? (int) FinanceExpenseRequest::query()->where('staff_payroll_period_id', $currentPeriod->id)
+                ->where('staff_advance_type', 'salary_advance')
+                ->whereIn('status', ['awaiting_finance', 'awaiting_director', 'authorized_to_pay', 'partially_paid'])
+                ->sum(DB::raw('amount - paid_amount'))
+            : 0;
+        $salaryAdvanceRemainingCap = max(0, $salaryAdvanceMonthlyCap - $salaryAdvanceAlreadyGranted - $salaryAdvancePending);
         $purchaseRequests = class_exists(\App\Models\FinanceEquipmentPurchaseRequest::class)
             ? \App\Models\FinanceEquipmentPurchaseRequest::query()->with(['creator', 'approver', 'issuer', 'reviewer', 'receiptReceiver', 'returnedReceiver'])->where('assigned_to', $employee->id)->latest()->limit(20)->get()
             : collect();
@@ -162,7 +175,7 @@ class EmployeePayrollController extends Controller
                 ->get(['r.id', 'r.amount', 'r.status', 'r.requested_at', 'r.handled_at', 'r.manager_note', 'w.week_start', 'w.week_end']);
         }
 
-        return view('employees.self-service', compact('employee', 'employeeShopLocation', 'profile', 'currentPeriod', 'currentSalesBonus', 'currentSalesBonusPaid', 'hasSalesBonus', 'periods', 'advanceRequests', 'personalLoans', 'purchaseRequests', 'purchaseSetting', 'availableForAdvance', 'activePage', 'canManagePurchases', 'canCreatePurchases', 'courierBonusWeek', 'courierBonusEstimate', 'courierPayoutOptions', 'courierPayoutHistory', 'dailyShopPerformance', 'dailyShopPerformanceHistory', 'dailyShopBonusMonthTotal', 'dailyShopBonusRequest', 'dailyShopBonusRequestHistory', 'dailySalaryBonusMonthTotal', 'unclaimedDailyBonuses'));
+        return view('employees.self-service', compact('employee', 'employeeShopLocation', 'profile', 'currentPeriod', 'currentSalesBonus', 'currentSalesBonusPaid', 'hasSalesBonus', 'periods', 'advanceRequests', 'personalLoans', 'purchaseRequests', 'purchaseSetting', 'availableForAdvance', 'salaryAdvanceMonthlyCap', 'salaryAdvanceRemainingCap', 'activePage', 'canManagePurchases', 'canCreatePurchases', 'courierBonusWeek', 'courierBonusEstimate', 'courierPayoutOptions', 'courierPayoutHistory', 'dailyShopPerformance', 'dailyShopPerformanceHistory', 'dailyShopBonusMonthTotal', 'dailyShopBonusRequest', 'dailyShopBonusRequestHistory', 'dailySalaryBonusMonthTotal', 'unclaimedDailyBonuses'));
     }
 
     public function requestOwnAdvance(Request $request, FinanceExpenseWorkflowService $workflow): RedirectResponse
@@ -192,15 +205,15 @@ class EmployeePayrollController extends Controller
                 throw ValidationException::withMessages(['amount' => 'Le salaire convenu ne s’applique pas encore à ce mois.']);
             }
 
-            $alreadyPaid = (int) $period->payments()->where('kind', 'salary')->sum('amount');
+            $monthlyCap = (int) floor((int) $profile->monthly_salary * 0.30);
             $alreadyAdvanced = (int) FinanceStaffAdvance::query()->active()->where('payroll_period_id', $period->id)->where('advance_type', 'salary_advance')->sum('amount');
             $pendingAdvances = (int) FinanceExpenseRequest::query()->where('staff_payroll_period_id', $period->id)
+                ->where('staff_advance_type', 'salary_advance')
                 ->whereIn('status', ['awaiting_finance', 'awaiting_director', 'authorized_to_pay', 'partially_paid'])
                 ->sum(DB::raw('amount - paid_amount'));
-            $salesBonus = app(\App\Services\EmployeeSalesBonusService::class)->refreshPeriod($period);
-            $available = max(0, (int) $period->salary_amount + $salesBonus + $this->dailySalaryBonusAmount($period) - $alreadyPaid - $alreadyAdvanced - $pendingAdvances - (int) $period->carried_forward_out);
-            if ((int) $data['amount'] > $available) {
-                throw ValidationException::withMessages(['amount' => 'Le montant dépasse le solde disponible de '.number_format($available, 0, ',', ' ').' F CFA.']);
+            $remainingCap = max(0, $monthlyCap - $alreadyAdvanced - $pendingAdvances);
+            if ((int) $data['amount'] > $remainingCap) {
+                throw ValidationException::withMessages(['amount' => 'Le plafond d’avance est de 30 % du salaire mensuel, soit '.number_format($monthlyCap, 0, ',', ' ').' F CFA. Il reste '.number_format($remainingCap, 0, ',', ' ').' F CFA demandables ce mois-ci.']);
             }
         }
 
