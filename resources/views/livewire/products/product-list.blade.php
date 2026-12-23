@@ -55,7 +55,9 @@
             </tbody></table></div>
             @if($priceProducts->hasPages())<div class="catalog-pagination"><span>Page {{ $priceProducts->currentPage() }} sur {{ $priceProducts->lastPage() }}</span>{{ $priceProducts->onEachSide(1)->links() }}</div>@endif
         </section>
-    @elseif ($isAdmin && $catalogTab === 'annual')
+    @endif
+
+    @if ($isAdmin && $catalogTab === 'annual')
         <section class="product-admin-report-panel">
             <header class="product-admin-report-header"><div><span class="catalog-eyebrow">VENTES ET RENTABILITÉ</span><h2>Performance des produits</h2><p>Ventes des commandes livrées sur l’année. La marge utilise le coût enregistré à la livraison; les ventes sans coût enregistré utilisent le prix d’achat actuel.</p></div><label class="product-admin-report-search">Année<select class="form-control" wire:model="reportYear">@for($year = now()->year; $year >= 2020; $year--)<option value="{{ $year }}">{{ $year }}</option>@endfor</select></label></header>
             <div class="product-admin-report-metrics"><article><span>Unités vendues</span><strong>{{ number_format($annualTotals['quantity'], 0, ',', ' ') }}</strong></article><article><span>Chiffre d’affaires produits</span><strong>{{ number_format($annualTotals['revenue'], 0, ',', ' ') }} F</strong></article><article><span>Coût des produits vendus</span><strong>{{ number_format($annualTotals['cost'], 0, ',', ' ') }} F</strong></article><article><span>Marge brute estimée</span><strong>{{ number_format($annualTotals['profit'], 0, ',', ' ') }} F</strong></article></div>
@@ -63,8 +65,9 @@
             <div class="product-admin-profit-heading"><div><h3>Classement par rentabilité</h3><p>La marge brute estimée correspond au chiffre d’affaires des articles moins leur coût d’achat.</p></div><span>{{ $annualProducts->count() }} produit(s) vendu(s)</span></div>
             <div class="table-responsive"><table class="table product-admin-price-table"><thead><tr><th>Rang</th><th>Produit</th><th>Quantité vendue</th><th>Chiffre d’affaires</th><th>Coût estimé</th><th>Marge brute estimée</th><th>Marge %</th></tr></thead><tbody>@forelse($annualProducts as $rank => $item)<tr wire:key="annual-product-{{ $item->id }}"><td><span class="product-admin-rank">{{ $rank + 1 }}</span></td><td><strong>{{ $item->name }}</strong></td><td>{{ number_format($item->quantity, 0, ',', ' ') }}</td><td>{{ number_format($item->revenue, 0, ',', ' ') }} F</td><td>{{ number_format($item->cost, 0, ',', ' ') }} F</td><td><strong class="product-admin-profit-value">{{ number_format($item->profit, 0, ',', ' ') }} F</strong></td><td>{{ number_format($item->margin_percent, 1, ',', ' ') }} %</td></tr>@empty<tr><td colspan="7" class="product-admin-empty">Aucune vente livrée pour {{ $reportYear }}.</td></tr>@endforelse</tbody></table></div>
         </section>
-    @else
+    @endif
 
+    @if (!$isAdmin || $catalogTab === 'catalogue')
     @if (!$isPartner && !$isWholesaleSalesRole && !$isShopManager)<section class="catalog-metrics" aria-label="Résumé du stock">
         <article class="catalog-metric">
             <span class="catalog-metric-icon"><span class="material-icons">inventory_2</span></span>
