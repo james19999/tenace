@@ -33,6 +33,38 @@
         <div class="catalog-alert" role="status"><span class="material-icons">check_circle</span>{{ session('messages') }}</div>
     @endif
 
+    @if ($isAdmin)
+        <nav class="product-admin-tabs" aria-label="Gestion des produits">
+            <button type="button" wire:click="selectCatalogTab('catalogue')" @class(['is-active' => $catalogTab === 'catalogue'])>Catalogue</button>
+            <button type="button" wire:click="selectCatalogTab('prices')" @class(['is-active' => $catalogTab === 'prices'])>Prix d’achat et de vente</button>
+            <button type="button" wire:click="selectCatalogTab('annual')" @class(['is-active' => $catalogTab === 'annual'])>Rapport annuel</button>
+        </nav>
+    @endif
+
+    @if ($isAdmin && $catalogTab === 'prices')
+        <section class="product-admin-report-panel">
+            <header class="product-admin-report-header"><div><span class="catalog-eyebrow">TARIFICATION DU CATALOGUE</span><h2>Prix d’achat et prix de vente</h2><p>Le prix d’achat unitaire correspond au coût utilisé pour calculer la marge.</p></div><label class="product-admin-report-search">Rechercher<input type="search" wire:model.debounce.300ms="search" placeholder="Nom du produit"></label></header>
+            <div class="table-responsive"><table class="table product-admin-price-table"><thead><tr><th>Produit</th><th>Prix d’achat unitaire</th><th>Prix de vente</th><th>Marge unitaire indicative</th><th></th></tr></thead><tbody>
+                @forelse($priceProducts as $priceProduct)
+                    @php($purchasePrice = $priceEdits[$priceProduct->id]['purchase'] ?? $priceProduct->price_market ?? 0)
+                    @php($salePrice = $priceEdits[$priceProduct->id]['sale'] ?? $priceProduct->price)
+                    <tr wire:key="product-prices-{{ $priceProduct->id }}"><td><strong>{{ $priceProduct->name }}</strong><small>Réf. produit {{ $priceProduct->id }}</small></td><td><input class="form-control" type="number" min="0" step="1" wire:model.defer="priceEdits.{{ $priceProduct->id }}.purchase" value="{{ $purchasePrice }}" aria-label="Prix d’achat {{ $priceProduct->name }}"></td><td><input class="form-control" type="number" min="0" step="1" wire:model.defer="priceEdits.{{ $priceProduct->id }}.sale" value="{{ $salePrice }}" aria-label="Prix de vente {{ $priceProduct->name }}"></td><td><strong>{{ number_format((float) $salePrice - (float) $purchasePrice, 0, ',', ' ') }} F</strong></td><td><button type="button" class="btn product-admin-save-price" wire:click="saveProductPrices({{ $priceProduct->id }})" wire:loading.attr="disabled" wire:target="saveProductPrices({{ $priceProduct->id }})">Enregistrer</button></td></tr>
+                @empty
+                    <tr><td colspan="5" class="product-admin-empty">Aucun produit trouvé.</td></tr>
+                @endforelse
+            </tbody></table></div>
+            @if($priceProducts->hasPages())<div class="catalog-pagination"><span>Page {{ $priceProducts->currentPage() }} sur {{ $priceProducts->lastPage() }}</span>{{ $priceProducts->onEachSide(1)->links() }}</div>@endif
+        </section>
+    @elseif ($isAdmin && $catalogTab === 'annual')
+        <section class="product-admin-report-panel">
+            <header class="product-admin-report-header"><div><span class="catalog-eyebrow">VENTES ET RENTABILITÉ</span><h2>Performance des produits</h2><p>Ventes des commandes livrées sur l’année. La marge utilise le coût enregistré à la livraison; les ventes sans coût enregistré utilisent le prix d’achat actuel.</p></div><label class="product-admin-report-search">Année<select class="form-control" wire:model="reportYear">@for($year = now()->year; $year >= 2020; $year--)<option value="{{ $year }}">{{ $year }}</option>@endfor</select></label></header>
+            <div class="product-admin-report-metrics"><article><span>Unités vendues</span><strong>{{ number_format($annualTotals['quantity'], 0, ',', ' ') }}</strong></article><article><span>Chiffre d’affaires produits</span><strong>{{ number_format($annualTotals['revenue'], 0, ',', ' ') }} F</strong></article><article><span>Coût des produits vendus</span><strong>{{ number_format($annualTotals['cost'], 0, ',', ' ') }} F</strong></article><article><span>Marge brute estimée</span><strong>{{ number_format($annualTotals['profit'], 0, ',', ' ') }} F</strong></article></div>
+            <div class="product-admin-best-sellers"><h3>Produits les plus vendus · {{ $reportYear }}</h3><div class="product-admin-best-seller-grid">@forelse($annualProductsByQuantity as $rank => $item)<article><span>{{ $rank + 1 }}</span><div><strong>{{ $item->name }}</strong><small>{{ number_format($item->quantity, 0, ',', ' ') }} unité(s) · {{ number_format($item->revenue, 0, ',', ' ') }} F de ventes</small></div></article>@empty<p>Aucune commande livrée sur cette année.</p>@endforelse</div></div>
+            <div class="product-admin-profit-heading"><div><h3>Classement par rentabilité</h3><p>La marge brute estimée correspond au chiffre d’affaires des articles moins leur coût d’achat.</p></div><span>{{ $annualProducts->count() }} produit(s) vendu(s)</span></div>
+            <div class="table-responsive"><table class="table product-admin-price-table"><thead><tr><th>Rang</th><th>Produit</th><th>Quantité vendue</th><th>Chiffre d’affaires</th><th>Coût estimé</th><th>Marge brute estimée</th><th>Marge %</th></tr></thead><tbody>@forelse($annualProducts as $rank => $item)<tr wire:key="annual-product-{{ $item->id }}"><td><span class="product-admin-rank">{{ $rank + 1 }}</span></td><td><strong>{{ $item->name }}</strong></td><td>{{ number_format($item->quantity, 0, ',', ' ') }}</td><td>{{ number_format($item->revenue, 0, ',', ' ') }} F</td><td>{{ number_format($item->cost, 0, ',', ' ') }} F</td><td><strong class="product-admin-profit-value">{{ number_format($item->profit, 0, ',', ' ') }} F</strong></td><td>{{ number_format($item->margin_percent, 1, ',', ' ') }} %</td></tr>@empty<tr><td colspan="7" class="product-admin-empty">Aucune vente livrée pour {{ $reportYear }}.</td></tr>@endforelse</tbody></table></div>
+        </section>
+    @else
+
     @if (!$isPartner && !$isWholesaleSalesRole && !$isShopManager)<section class="catalog-metrics" aria-label="Résumé du stock">
         <article class="catalog-metric">
             <span class="catalog-metric-icon"><span class="material-icons">inventory_2</span></span>
@@ -244,6 +276,7 @@
             </div>
         @endif
     </section>
+    @endif
 
     @if ($isAdmin)
         <dialog class="product-delete-dialog" id="productDeleteDialog" aria-labelledby="productDeleteTitle" aria-describedby="productDeleteMessage">
@@ -554,5 +587,49 @@
         html[data-app-theme="dark"] .product-delete-dialog p { color:#a8b1bd !important; }
         html[data-app-theme="dark"] .product-delete-dialog-mark button,
         html[data-app-theme="dark"] .product-delete-dialog-actions .product-delete-cancel { background:#252b34 !important; border-color:#414a57 !important; color:#edf1f5 !important; }
+    </style>
+    <style>
+        .product-admin-tabs{display:flex;gap:7px;margin:0 0 16px;padding:6px;background:#f3f5f7;border:1px solid #e1e5e9;overflow-x:auto}
+        .product-admin-tabs button{min-height:40px;padding:9px 14px;border:0;background:transparent;color:#606b79;font-size:13px;font-weight:800;white-space:nowrap;cursor:pointer}
+        .product-admin-tabs button.is-active{background:#fff;color:var(--app-primary,#811515);box-shadow:0 2px 7px rgba(20,30,40,.1)}
+        .product-admin-report-panel{padding:20px;background:#fff;border:1px solid #e1e5eb;box-shadow:0 5px 20px rgba(27,31,41,.045)}
+        .product-admin-report-header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px}
+        .product-admin-report-header h2{margin:4px 0;font-size:21px;font-weight:850;color:#273142}
+        .product-admin-report-header p,.product-admin-profit-heading p{margin:0;color:#788496;font-size:12px;line-height:1.5}
+        .product-admin-report-search{display:grid;gap:5px;min-width:210px;color:#465164;font-size:12px;font-weight:800}
+        .product-admin-report-search input,.product-admin-report-search select{height:41px;border:1px solid #dce2e8}
+        .product-admin-price-table{min-width:760px;margin:0}
+        .product-admin-price-table th{padding:12px;background:#f4f6f8;color:#687486;font-size:10px;font-weight:850;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+        .product-admin-price-table td{padding:12px;vertical-align:middle;border-top:1px solid #edf0f3;color:#3d4654;font-size:13px}
+        .product-admin-price-table td strong{color:#273142}
+        .product-admin-price-table td small{display:block;margin-top:3px;color:#8993a0;font-size:10px}
+        .product-admin-price-table input{min-width:125px;height:39px}
+        .product-admin-save-price{min-height:37px;padding:7px 12px;background:var(--app-primary,#811515);color:#fff;font-size:12px;font-weight:800}
+        .product-admin-save-price:hover{color:#fff;filter:brightness(.92)}
+        .product-admin-empty{padding:30px!important;text-align:center;color:#788496!important}
+        .product-admin-report-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+        .product-admin-report-metrics article{display:grid;gap:6px;padding:15px;background:#f8f9fa;border:1px solid #e7eaee}
+        .product-admin-report-metrics span{color:#758194;font-size:11px;font-weight:750}
+        .product-admin-report-metrics strong{color:var(--app-primary,#811515);font-size:clamp(17px,2vw,23px);font-weight:850;overflow-wrap:anywhere}
+        .product-admin-best-sellers{margin:0 0 20px;padding:16px;background:#fbf8f8;border:1px solid #eee4e4}
+        .product-admin-best-sellers h3,.product-admin-profit-heading h3{margin:0 0 12px;color:#273142;font-size:16px;font-weight:850}
+        .product-admin-best-seller-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+        .product-admin-best-seller-grid article{display:flex;align-items:center;gap:10px;min-width:0;padding:10px;background:#fff;border:1px solid #eceff2}
+        .product-admin-best-seller-grid article>span,.product-admin-rank{display:grid;place-items:center;flex:none;width:27px;height:27px;background:#f4e9e9;color:var(--app-primary,#811515);font-size:11px;font-weight:850}
+        .product-admin-best-seller-grid article>div{display:grid;gap:3px;min-width:0}
+        .product-admin-best-seller-grid strong{overflow:hidden;color:#343d4a;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+        .product-admin-best-seller-grid small{color:#788496;font-size:10px}
+        .product-admin-profit-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:4px 0 12px}
+        .product-admin-profit-heading h3{margin:0 0 4px}
+        .product-admin-profit-heading>span{padding:6px 9px;background:#f3f5f7;color:#536071;font-size:11px;font-weight:800;white-space:nowrap}
+        .product-admin-profit-value{color:#187b2a!important}
+        html[data-app-theme="dark"] .product-admin-tabs,html[data-app-theme="dark"] .product-admin-report-panel{background:#1e232b;border-color:#373f4b;color:#edf1f5}
+        html[data-app-theme="dark"] .product-admin-tabs button{color:#a8b1bd}
+        html[data-app-theme="dark"] .product-admin-tabs button.is-active,html[data-app-theme="dark"] .product-admin-best-seller-grid article{background:#252b34;color:#edf1f5}
+        html[data-app-theme="dark"] .product-admin-report-header h2,html[data-app-theme="dark"] .product-admin-best-sellers h3,html[data-app-theme="dark"] .product-admin-profit-heading h3,html[data-app-theme="dark"] .product-admin-price-table td strong{color:#edf1f5}
+        html[data-app-theme="dark"] .product-admin-report-metrics article,html[data-app-theme="dark"] .product-admin-best-sellers{background:#252b34;border-color:#373f4b}
+        html[data-app-theme="dark"] .product-admin-price-table th{background:#252b34;color:#a8b1bd}
+        html[data-app-theme="dark"] .product-admin-price-table td,html[data-app-theme="dark"] .product-admin-best-seller-grid article{border-color:#373f4b;color:#edf1f5}
+        @media(max-width:760px){.product-admin-report-panel{padding:13px}.product-admin-report-header{align-items:stretch;flex-direction:column}.product-admin-report-search{min-width:0}.product-admin-report-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.product-admin-best-seller-grid{grid-template-columns:1fr}.product-admin-profit-heading{align-items:flex-start;flex-direction:column}}
     </style>
 </div>

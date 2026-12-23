@@ -25,10 +25,47 @@ class ProductList extends Component
     public $cartMessageIsError = false;
     public $search = '';
     public $stockFilter = 'all';
+    public $catalogTab = 'catalogue';
+    public $reportYear;
+    public $priceEdits = [];
+
+    public function mount(): void
+    {
+        $this->reportYear = now()->year;
+    }
+
+    public function selectCatalogTab(string $tab): void
+    {
+        abort_unless(Auth::user()?->isAdmin(), 403);
+        abort_unless(in_array($tab, ['catalogue', 'prices', 'annual'], true), 404);
+        $this->catalogTab = $tab;
+        $this->resetPage();
+        $this->resetPage('price_products_page');
+    }
+
+    public function saveProductPrices(int $productId): void
+    {
+        abort_unless(Auth::user()?->isAdmin(), 403);
+        $this->validate([
+            'priceEdits.'.$productId.'.purchase' => ['required', 'numeric', 'min:0'],
+            'priceEdits.'.$productId.'.sale' => ['required', 'numeric', 'min:0'],
+        ], [], [
+            'priceEdits.'.$productId.'.purchase' => 'prix d’achat',
+            'priceEdits.'.$productId.'.sale' => 'prix de vente',
+        ]);
+        $prices = $this->priceEdits[$productId];
+        Product::query()->whereKey($productId)->update([
+            'price_market' => $prices['purchase'],
+            'price' => $prices['sale'],
+            'updated_at' => now(),
+        ]);
+        session()->flash('messages', 'Prix d’achat et de vente enregistrés.');
+    }
 
     public function updatedSearch(): void
     {
         $this->resetPage();
+        $this->resetPage('price_products_page');
     }
 
     public function updatedStockFilter(): void
@@ -41,6 +78,7 @@ class ProductList extends Component
         $this->search = '';
         $this->stockFilter = 'all';
         $this->resetPage();
+        $this->resetPage('price_products_page');
     }
 
     public function AddToCart($id): void
@@ -180,6 +218,10 @@ class ProductList extends Component
     public function render()
     {
         $user = Auth::user();
+        $isAdmin = $user?->isAdmin() ?? false;
+        if (! $isAdmin && $this->catalogTab !== 'catalogue') {
+            $this->catalogTab = 'catalogue';
+        }
         $isPartner = $user?->user_type === \App\Models\User::ROLE_PARTNER;
         $isCommercialManager = $user?->hasWholesaleAccess() ?? false;
         $isShopManager = $user?->isManager() ?? false;
@@ -234,6 +276,72 @@ class ProductList extends Component
         }
 
         $inventory = $inventoryQuery->first();
+
+        $priceProducts = $isAdmin && $this->catalogTab === 'prices'
+            ? Product::query()->when(trim($this->search) !== '', fn ($query) => $query->where('name', 'like', '%'.trim($this->search).'%'))
+                ->orderBy('name')->paginate(20, ['*'], 'price_products_page')
+            : null;
+        if ($priceProducts) {
+            foreach ($priceProducts as $priceProduct) {
+                $this->priceEdits[$priceProduct->id] ??= [
+                    'purchase' => $priceProduct->price_market ?? 0,
+                    'sale' => $priceProduct->price,
+                ];
+            }
+        }
+
+        $annualProducts = collect();
+        $annualProductsByQuantity = collect();
+        $annualTotals = ['quantity' => 0, 'revenue' => 0.0, 'cost' => 0.0, 'profit' => 0.0];
+        if ($isAdmin && $this->catalogTab === 'annual') {
+            $year = max(2000, min((int) $this->reportYear, now()->year));
+            $this->reportYear = $year;
+            $start = sprintf('%04d-01-01 00:00:00', $year);
+            $end = sprintf('%04d-01-01 00:00:00', $year + 1);
+            $sales = DB::table('order_items as oi')
+                ->join('orders as o', 'o.id', '=', 'oi.order_id')
+                ->where('o.status', 'delivered')
+                ->where('o.delivered_at', '>=', $start)->where('o.delivered_at', '<', $end)
+                ->groupBy('oi.product_id')
+                ->selectRaw('oi.product_id, SUM(oi.quantity) as sold_quantity, SUM(oi.quantity * oi.price) as sales_revenue')
+                ->get()->keyBy('product_id');
+            $capturedCosts = DB::table('stock_movement_lines as ml')
+                ->join('stock_movements as sm', 'sm.id', '=', 'ml.movement_id')
+                ->leftJoin('products as p', 'p.id', '=', 'ml.product_id')
+                ->where('sm.status', 'posted')->where('sm.source_type', 'order_delivery')
+                ->whereNotNull('sm.order_id')->where('sm.occurred_at', '>=', $start)->where('sm.occurred_at', '<', $end)
+                ->groupBy('ml.product_id')
+                ->selectRaw('ml.product_id, SUM(ABS(ml.quantity_delta)) as cost_quantity, SUM(ABS(ml.quantity_delta) * COALESCE(ml.unit_cost, p.price_market, 0)) as captured_cost')
+                ->get()->keyBy('product_id');
+            $productsById = Product::query()->whereIn('id', $sales->keys())->get(['id', 'name', 'price', 'price_market'])->keyBy('id');
+            $annualProducts = $sales->map(function ($sale, $productId) use ($capturedCosts, $productsById) {
+                $product = $productsById->get($productId);
+                if (! $product) return null;
+                $quantity = (int) $sale->sold_quantity;
+                $captured = $capturedCosts->get($productId);
+                $capturedQuantity = min($quantity, (int) ($captured->cost_quantity ?? 0));
+                $cost = (float) ($captured->captured_cost ?? 0)
+                    + max(0, $quantity - $capturedQuantity) * (float) ($product->price_market ?? 0);
+                $revenue = (float) $sale->sales_revenue;
+                return (object) [
+                    'id' => $product->id,
+                    'name' => $product->name,
+                    'quantity' => $quantity,
+                    'revenue' => $revenue,
+                    'cost' => $cost,
+                    'profit' => $revenue - $cost,
+                    'margin_percent' => $revenue > 0 ? (($revenue - $cost) / $revenue) * 100 : 0,
+                ];
+            })->filter()->sortByDesc('profit')->values();
+            $annualProductsByQuantity = $annualProducts->sortByDesc('quantity')->take(10)->values();
+            $annualTotals = [
+                'quantity' => (int) $annualProducts->sum('quantity'),
+                'revenue' => (float) $annualProducts->sum('revenue'),
+                'cost' => (float) $annualProducts->sum('cost'),
+                'profit' => (float) $annualProducts->sum('profit'),
+            ];
+            $annualProducts = $annualProducts->values();
+        }
 
         $productsQuery = Product::query()
             ->with(['quantityPriceTiers', 'countryPrices' => fn ($query) => $query
@@ -328,6 +436,11 @@ class ProductList extends Component
 
         return view('livewire.products.product-list', [
             'Products' => $Products,
+            'catalogTab' => $this->catalogTab,
+            'priceProducts' => $priceProducts,
+            'annualProducts' => $annualProducts,
+            'annualProductsByQuantity' => $annualProductsByQuantity,
+            'annualTotals' => $annualTotals,
             'promotedProductIds' => $promotedProductIds,
             'promotionPrices' => $promotionPrices,
             'inventory' => $inventory,
