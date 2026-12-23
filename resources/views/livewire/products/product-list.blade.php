@@ -46,8 +46,10 @@
             <header class="product-admin-report-header"><div><span class="catalog-eyebrow">TARIFICATION DU CATALOGUE</span><h2>Prix d’achat et prix de vente</h2><p>Le prix d’achat unitaire correspond au coût utilisé pour calculer la marge.</p></div><label class="product-admin-report-search">Rechercher<input type="search" wire:model.debounce.300ms="search" placeholder="Nom du produit"></label></header>
             <div class="table-responsive"><table class="table product-admin-price-table"><thead><tr><th>Produit</th><th>Prix d’achat unitaire</th><th>Prix de vente</th><th>Marge unitaire indicative</th><th></th></tr></thead><tbody>
                 @forelse($priceProducts as $priceProduct)
-                    @php($purchasePrice = $priceEdits[$priceProduct->id]['purchase'] ?? $priceProduct->price_market ?? 0)
-                    @php($salePrice = $priceEdits[$priceProduct->id]['sale'] ?? $priceProduct->price)
+                    @php
+                        $purchasePrice = $priceEdits[$priceProduct->id]['purchase'] ?? $priceProduct->price_market ?? 0;
+                        $salePrice = $priceEdits[$priceProduct->id]['sale'] ?? $priceProduct->price;
+                    @endphp
                     <tr wire:key="product-prices-{{ $priceProduct->id }}"><td><strong>{{ $priceProduct->name }}</strong><small>Réf. produit {{ $priceProduct->id }}</small></td><td><input class="form-control" type="number" min="0" step="1" wire:model.defer="priceEdits.{{ $priceProduct->id }}.purchase" value="{{ $purchasePrice }}" aria-label="Prix d’achat {{ $priceProduct->name }}"></td><td><input class="form-control" type="number" min="0" step="1" wire:model.defer="priceEdits.{{ $priceProduct->id }}.sale" value="{{ $salePrice }}" aria-label="Prix de vente {{ $priceProduct->name }}"></td><td><strong>{{ number_format((float) $salePrice - (float) $purchasePrice, 0, ',', ' ') }} F</strong></td><td><button type="button" class="btn product-admin-save-price" wire:click="saveProductPrices({{ $priceProduct->id }})" wire:loading.attr="disabled" wire:target="saveProductPrices({{ $priceProduct->id }})">Enregistrer</button></td></tr>
                 @empty
                     <tr><td colspan="5" class="product-admin-empty">Aucun produit trouvé.</td></tr>
@@ -205,11 +207,15 @@
                                     @endforelse
                                 </div>
                             @elseif ($isPartner)
-                                @php($countryPrice = $product->countryPrices->first())
+                                @php
+                                    $countryPrice = $product->countryPrices->first();
+                                @endphp
                                 <div class="product-prices product-partner-price"><div><small>Prix de vente · {{ $countryNames[$partnerCountryCode] ?? $partnerCountryCode }}</small><strong>{{ number_format((float) $countryPrice->price, 0, ',', ' ') }} <span>F</span></strong></div></div>
                             @else
                             <div class="product-prices">
-                                @php($promotionPrice = $promotionPrices[$product->id] ?? null)
+                                @php
+                                    $promotionPrice = $promotionPrices[$product->id] ?? null;
+                                @endphp
                                 <div><small>{{ $promotionPrice ? 'Prix promo · dès '.$promotionPrice['quantity'].' unités' : 'Prix de vente boutique' }}</small>@if($promotionPrice)<div class="product-price-promo"><s>{{ number_format($promotionPrice['regular_price'], 0, ',', ' ') }} F</s><strong>{{ number_format($promotionPrice['promo_price'], 0, ',', ' ') }} F</strong></div><small class="product-price-promo-note">{{ $promotionPrice['discount_label'] }}</small>@else<strong>{{ number_format((float) $product->price, 0, ',', ' ') }} <span>F</span></strong>@endif</div>
                             </div>
                             @if($product->quantityPriceTiers->isNotEmpty())
@@ -232,8 +238,10 @@
 
                             @if ($isPartner)
                                 <div class="product-cart-actions product-partner-cart-action">
-                                    @php($partnerCartQuantity = (int) ($partnerCartQuantities[$product->id] ?? 0))
-                                    @php($partnerStockReached = $partnerStock['available'] < 1 || $partnerCartQuantity >= $partnerStock['available'])
+                                    @php
+                                        $partnerCartQuantity = (int) ($partnerCartQuantities[$product->id] ?? 0);
+                                        $partnerStockReached = $partnerStock['available'] < 1 || $partnerCartQuantity >= $partnerStock['available'];
+                                    @endphp
                                     <button type="button" class="btn product-add-button" wire:click="AddToCart({{ $product->id }})" wire:loading.attr="disabled" wire:target="AddToCart({{ $product->id }})" @disabled($partnerStockReached)>
                                         <span class="material-icons">{{ $partnerStockReached ? 'block' : 'add_shopping_cart' }}</span> {{ $partnerStock['available'] < 1 ? 'Stock épuisé' : ($partnerStockReached ? 'Quantité maximale atteinte' : 'Ajouter au panier') }}
                                     </button>
