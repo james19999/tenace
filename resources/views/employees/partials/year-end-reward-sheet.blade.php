@@ -68,7 +68,7 @@
                 <div class="reward-bonus-head">
                     <div>
                         <h3 id="reward-bonus-title"><span class="material-icons" aria-hidden="true">workspace_premium</span>Tes primes sur les ventes</h3>
-                        <p>Ta récompense de fin d’année, ce sont les primes que tu as déjà gagnées grâce aux ventes de {{ $reward->category === \App\Support\YearEndRewardCatalog::BIG_MANAGER ? 'toutes les boutiques' : 'ta boutique' }}. Merci pour ton travail !</p>
+                        <p>Ta récompense de fin d’année, ce sont les primes que tu as déjà gagnées grâce aux ventes livrées de {{ $bonusSummary['shop_name'] ?? 'ta boutique' }}. Merci pour ton travail !</p>
                     </div>
                     <div class="reward-bonus-total"><small>Total à ce jour</small><strong>{{ $fmt($bonusSummary['total']) }}</strong></div>
                 </div>

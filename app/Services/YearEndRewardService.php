@@ -489,11 +489,23 @@ class YearEndRewardService
 
         return [
             'months' => $months,
+            'shop_name' => $this->safeShopName($bonuses, $employee),
             'sales_bonus_total' => $salesTotal,
             'daily_bonus_total' => $daily['total'],
             'daily_bonus_count' => $daily['count'],
             'total' => $salesTotal + $daily['total'],
         ];
+    }
+
+    private function safeShopName(EmployeeSalesBonusService $bonuses, User $employee): ?string
+    {
+        try {
+            $name = $bonuses->bonusShop($employee)?->name;
+
+            return $name ? 'la '.\Illuminate\Support\Str::lower($name) : null;
+        } catch (\Illuminate\Database\QueryException) {
+            return null;
+        }
     }
 
     public static function statusLabel(string $status): string

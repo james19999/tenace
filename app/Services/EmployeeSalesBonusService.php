@@ -20,8 +20,9 @@ class EmployeeSalesBonusService
 
     /**
      * Recalculate the sales bonus from delivered orders for the payroll month.
-     * Big Managers share in company-wide delivered sales; other MNG employees
-     * are calculated from the stock locations attached to their shop.
+     * Every MNG employee, Big Manager included, is paid on the delivered sales
+     * of one retail shop (the TENACOS shop and its sub-locations): never on the
+     * wholesale shop nor on the other shops. Only the rate differs.
      */
     public function calculate(User $employee, CarbonInterface $month): array
     {
@@ -30,6 +31,11 @@ class EmployeeSalesBonusService
         }
 
         $bigManager = $this->isBigManager($employee);
+        $shop = $this->bonusShop($employee);
+        if (! $shop) {
+            return ['amount' => 0, 'sales_count' => 0, 'sales_total' => 0];
+        }
+
         $query = Order::query()
             ->where('status', 'delivered')
             ->where('brouillon', 1)
@@ -37,30 +43,23 @@ class EmployeeSalesBonusService
             ->where('delivered_at', '>=', $month->copy()->startOfMonth())
             ->where('delivered_at', '<', $month->copy()->startOfMonth()->addMonth());
 
-        if (! $bigManager) {
-            $shop = app(ShopSalesLocationResolver::class)->forUser($employee, false);
-            if (! $shop) {
-                return ['amount' => 0, 'sales_count' => 0, 'sales_total' => 0];
-            }
+        $locationIds = StockLocation::query()
+            ->where('is_active', true)
+            ->where(function ($locations) use ($shop): void {
+                $locations->whereKey($shop->id)
+                    ->orWhere('parent_location_id', $shop->id);
+            })
+            ->pluck('id');
 
-            $locationIds = StockLocation::query()
-                ->where('is_active', true)
-                ->where(function ($locations) use ($shop): void {
-                    $locations->whereKey($shop->id)
-                        ->orWhere('parent_location_id', $shop->id);
-                })
-                ->pluck('id');
-
-            $query->whereExists(function (Builder $movements) use ($locationIds): void {
-                $movements->selectRaw('1')
-                    ->from('stock_movements as sm')
-                    ->join('stock_movement_lines as sml', 'sml.movement_id', '=', 'sm.id')
-                    ->whereColumn('sm.order_id', 'orders.id')
-                    ->where('sm.status', 'posted')
-                    ->where('sm.source_type', 'order_delivery')
-                    ->whereIn('sml.location_id', $locationIds);
-            });
-        }
+        $query->whereExists(function (Builder $movements) use ($locationIds): void {
+            $movements->selectRaw('1')
+                ->from('stock_movements as sm')
+                ->join('stock_movement_lines as sml', 'sml.movement_id', '=', 'sm.id')
+                ->whereColumn('sm.order_id', 'orders.id')
+                ->where('sm.status', 'posted')
+                ->where('sm.source_type', 'order_delivery')
+                ->whereIn('sml.location_id', $locationIds);
+        });
 
         $bonus = 0;
         $salesTotal = 0;
@@ -80,6 +79,27 @@ class EmployeeSalesBonusService
         });
 
         return ['amount' => $bonus, 'sales_count' => $salesCount, 'sales_total' => $salesTotal];
+    }
+
+    /**
+     * Shop whose sales pay the bonus. A shop manager: their own shop. The Big
+     * Manager: the main retail shop (default sales shop), else the shop they
+     * are attached to — never every shop, never the wholesale shop.
+     */
+    public function bonusShop(User $employee): ?StockLocation
+    {
+        $resolver = app(ShopSalesLocationResolver::class);
+        if (! $this->isBigManager($employee)) {
+            return $resolver->forUser($employee, false);
+        }
+
+        $defaultId = app(StockModuleSettingsService::class)->rules()['default_sales_location_id'] ?? null;
+        $main = $defaultId ? StockLocation::query()->whereKey($defaultId)->where('type', 'shop')->where('is_active', true)
+            ->whereRaw('LOWER(name) NOT LIKE ?', ['%grossiste%'])
+            ->whereRaw('LOWER(code) NOT LIKE ?', ['%grossiste%'])
+            ->first() : null;
+
+        return $main ?? $resolver->forUser($employee, false);
     }
 
     public function refreshPeriod(EmployeePayrollPeriod $period): int

@@ -40,7 +40,7 @@ class EmployeeSalesBonusOverviewController extends Controller
         $rows = $managers->map(function (User $manager) use ($bonusService, $locations, $month, $periods): array {
             $calculation = $bonusService->calculate($manager, $month);
             $isBigManager = $bonusService->isBigManager($manager);
-            $shop = $isBigManager ? null : $locations->forUser($manager, false);
+            $shop = $bonusService->bonusShop($manager);
             $period = $periods->get($manager->id);
             if ($period) {
                 $bonusService->refreshPeriod($period);
@@ -51,7 +51,7 @@ class EmployeeSalesBonusOverviewController extends Controller
             return [
                 'employee' => $manager,
                 'profile' => $isBigManager ? 'Big Manager' : 'Responsable boutique',
-                'scope' => $isBigManager ? 'Toutes les boutiques' : ($shop?->name ?? 'Boutique non rattachée'),
+                'scope' => $shop?->name ?? 'Boutique non rattachée',
                 'sales_count' => (int) $calculation['sales_count'],
                 'sales_total' => (int) $calculation['sales_total'],
                 'earned' => $earned,
