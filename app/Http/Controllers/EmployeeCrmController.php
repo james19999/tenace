@@ -80,6 +80,8 @@ class EmployeeCrmController extends Controller
                 'salary_remaining' => (int) collect($payrollRows)->sum('salary_remaining'),
                 'salaried' => collect($payrollRows)->whereNotNull('salary')->count(),
                 'commission_earned' => (int) collect($payrollRows)->sum('commission_earned'),
+                'sales_bonus' => (int) collect($payrollRows)->sum('sales_bonus'),
+                'performance_bonus' => (int) collect($payrollRows)->sum('performance_bonus'),
                 'commission_due' => (int) collect($payrollRows)->sum('commission_due'),
             ],
             'activeCount' => User::query()->whereIn('user_type', $this->listedRoles())->where('active', true)->count(),
@@ -98,8 +100,8 @@ class EmployeeCrmController extends Controller
     }
 
     /**
-     * Salary due for the month and unpaid delivered-sales commissions of shop
-     * managers and the Big Manager, per employee id.
+     * Salary due for the month and unpaid commissions (managers' delivered-sales
+     * bonus and daily performance bonuses added to salary), per employee id.
      *
      * @param  array<int, int>  $employeeIds
      * @return array<int, array<string, int|null>>
@@ -122,6 +124,11 @@ class EmployeeCrmController extends Controller
         $bonusService = app(EmployeeSalesBonusService::class);
         $managers = User::query()->with('employeeProfile')->whereIn('id', $employeeIds)
             ->where('user_type', User::ROLE_MANAGER)->get()->keyBy('id');
+        $dailyBonuses = DB::table('employee_daily_bonus_requests')->whereIn('employee_id', $employeeIds)
+            ->where('payout_method', 'salary')->where('status', 'added_to_salary')
+            ->whereBetween('bonus_date', [$month->copy()->startOfMonth()->toDateString(), $month->copy()->endOfMonth()->toDateString()])
+            ->groupBy('employee_id')->pluck(DB::raw('SUM(amount)'), 'employee_id');
+
         $rows = [];
         foreach ($employeeIds as $id) {
             $profile = $profiles->get($id);
@@ -133,10 +140,13 @@ class EmployeeCrmController extends Controller
                 $salary = (int) $profile->monthly_salary;
             }
             $salaryPaid = $period ? (int) ($paidByPeriod[$period->id] ?? 0) + (int) ($advancedByPeriod[$period->id] ?? 0) : 0;
-            // Commission = sales bonus on delivered orders, paid only to shop
-            // managers and the Big Manager, through the monthly payroll.
+            // Commissions = sales bonus on delivered orders (shop managers and
+            // the Big Manager) + daily performance bonuses added to the salary.
+            // Payroll payments cover the salary first, then these bonuses.
             $manager = $managers->get($id);
-            $commissionEarned = $manager ? (int) $bonusService->calculate($manager, $month)['amount'] : 0;
+            $salesBonus = $manager ? (int) $bonusService->calculate($manager, $month)['amount'] : 0;
+            $performanceBonus = (int) ($dailyBonuses[$id] ?? 0);
+            $commissionEarned = $salesBonus + $performanceBonus;
             $commissionPaid = $period ? min($commissionEarned, max(0, $salaryPaid - (int) $period->salary_amount)) : 0;
 
             $rows[$id] = [
@@ -144,6 +154,8 @@ class EmployeeCrmController extends Controller
                 'salary_paid' => $salary === null ? 0 : min($salary, $salaryPaid),
                 'salary_remaining' => $salary === null ? 0 : max(0, $salary - $salaryPaid - (int) ($period?->carried_forward_out ?? 0)),
                 'is_manager' => $manager !== null,
+                'sales_bonus' => $salesBonus,
+                'performance_bonus' => $performanceBonus,
                 'commission_earned' => $commissionEarned,
                 'commission_paid' => $commissionPaid,
                 'commission_due' => max(0, $commissionEarned - $commissionPaid),

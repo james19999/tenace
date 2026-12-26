@@ -12,7 +12,7 @@
 
     @php
         $fmt = fn ($v) => number_format((int) $v, 0, ',', ' ').' F';
-        $payrollTotals = array_merge(['salary' => 0, 'salary_remaining' => 0, 'salaried' => 0, 'commission_due' => 0, 'commission_earned' => 0], $payrollTotals ?? []);
+        $payrollTotals = array_merge(['salary' => 0, 'salary_remaining' => 0, 'salaried' => 0, 'commission_due' => 0, 'commission_earned' => 0, 'sales_bonus' => 0, 'performance_bonus' => 0], $payrollTotals ?? []);
         $payrollRows = $payrollRows ?? [];
         $month = $month ?? now()->startOfMonth();
     @endphp
@@ -27,7 +27,7 @@
         <div class="ec-stats ec-stats-pay">
             <article><span>Salaires du mois</span><strong>{{ $fmt($payrollTotals['salary']) }}</strong><small>{{ $payrollTotals['salaried'] }} employé(s) avec salaire configuré</small></article>
             <article><span>Salaires restant à verser</span><strong>{{ $fmt($payrollTotals['salary_remaining']) }}</strong><small>après versements et avances du mois</small></article>
-            <article><span>Commissions à payer</span><strong>{{ $fmt($payrollTotals['commission_due']) }}</strong><small>primes sur commandes livrées · {{ $fmt($payrollTotals['commission_earned']) }} gagnées ce mois</small></article>
+            <article><span>Commissions à payer</span><strong>{{ $fmt($payrollTotals['commission_due']) }}</strong><small>{{ $fmt($payrollTotals['commission_earned']) }} gagnées ce mois · ventes livrées {{ $fmt($payrollTotals['sales_bonus']) }} · performance {{ $fmt($payrollTotals['performance_bonus']) }}</small></article>
             <article class="is-total"><span>Total à payer</span><strong>{{ $fmt($payrollTotals['salary_remaining'] + $payrollTotals['commission_due']) }}</strong><small>reste salaires + commissions</small></article>
         </div>
     </section>
@@ -43,15 +43,21 @@
         <div class="table-responsive"><table class="table ec-table"><thead><tr><th>Employé</th><th>Poste / service</th><th>Téléphone</th><th>Rôle du compte</th><th>Boutique confiée</th><th>Salaire {{ $month->translatedFormat('M Y') }}</th><th>Commissions à payer</th><th>État</th><th></th></tr></thead><tbody>
             @forelse($employees as $employee)
                 <tr><td><strong>{{ $employee->name }}</strong><small>{{ $employee->email }}</small></td><td>{{ $employee->employeeProfile?->job_title ?? 'Poste non renseigné' }}<small>{{ $employee->employeeProfile?->department ?? 'Service non renseigné' }}</small></td><td>{{ $employee->phone ?: '—' }}</td><td>{{ $roles[$employee->user_type] ?? 'Autre' }}</td><td>{{ $employee->responsibleStockLocations->pluck('name')->join(', ') ?: 'Aucune' }}</td>
-                    @php $pay = isset($payrollRows[$employee->id]) ? array_merge(['salary' => null, 'salary_remaining' => 0, 'is_manager' => false, 'commission_due' => 0, 'commission_earned' => 0], $payrollRows[$employee->id]) : null; @endphp
+                    @php $pay = isset($payrollRows[$employee->id]) ? array_merge(['salary' => null, 'salary_remaining' => 0, 'is_manager' => false, 'commission_due' => 0, 'commission_earned' => 0, 'sales_bonus' => 0, 'performance_bonus' => 0], $payrollRows[$employee->id]) : null; @endphp
                     <td>@if($pay && $pay['salary'] !== null)<strong>{{ $fmt($pay['salary']) }}</strong><small>@if($pay['salary_remaining'] > 0)Reste {{ $fmt($pay['salary_remaining']) }}@else<span class="ec-ok">Payé</span>@endif</small>@else<span class="ec-muted">Non configuré</span>@endif</td>
-                    <td>@if($pay && $pay['is_manager'])<strong @class(['ec-due' => $pay['commission_due'] > 0])>{{ $fmt($pay['commission_due']) }}</strong><small>
+                    <td>@if($pay && ($pay['is_manager'] || $pay['performance_bonus'] > 0))<strong @class(['ec-due' => $pay['commission_due'] > 0])>{{ $fmt($pay['commission_due']) }}</strong><small>
                         @if($pay['commission_earned'] === 0)
-                            Aucune vente livrée
+                            Aucune prime ce mois
                         @elseif($pay['commission_due'] === 0)
                             <span class="ec-ok">Versée</span>
                         @else
                             sur {{ $fmt($pay['commission_earned']) }} gagnées
+                        @endif
+                        @if($pay['sales_bonus'] > 0)
+                            <br>Prime sur ventes livrées : {{ $fmt($pay['sales_bonus']) }}
+                        @endif
+                        @if($pay['performance_bonus'] > 0)
+                            <br>Prime de performance ajoutée au salaire : {{ $fmt($pay['performance_bonus']) }}
                         @endif
                     </small>@else<span class="ec-muted">—</span>@endif</td><td><span class="ec-status {{ $employee->active ? 'is-active' : 'is-inactive' }}">{{ $employee->active ? 'Actif' : 'Désactivé' }}</span></td><td><a class="btn btn-sm btn-outline-primary" href="{{ route('employees.show',$employee->employeeProfile->tracking_id) }}">Ouvrir le dossier</a></td></tr>
             @empty<tr><td colspan="9" class="ec-empty">Aucun employé ne correspond à cette recherche.</td></tr>@endforelse
