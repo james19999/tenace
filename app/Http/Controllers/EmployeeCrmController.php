@@ -2,11 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Commission;
+use App\Models\EmployeePayrollPeriod;
 use App\Models\EmployeeProfile;
+use App\Models\FinanceCommissionSettlement;
+use App\Models\FinanceExpenseRequest;
+use App\Models\FinanceStaffAdvance;
 use App\Models\FinanceAuditEvent;
 use App\Models\User;
 use App\Models\StockLocation;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -47,20 +54,99 @@ class EmployeeCrmController extends Controller
             })
             ->orderBy('name');
 
+        $month = $this->selectedMonth($request);
+        $payrollRows = $this->payrollRows((clone $query)->pluck('id')->all(), $month);
         $employees = $query->paginate(15)->withQueryString();
         $employees->getCollection()->each(function (User $employee): void {
             if (! $employee->employeeProfile) {
                 $employee->setRelation('employeeProfile', $employee->employeeProfile()->create());
+            } elseif (! $employee->employeeProfile->tracking_id) {
+                $employee->employeeProfile->save();
             }
         });
 
         return view('employees.index', [
             'employees' => $employees,
             'roles' => $this->roleLabels(),
-            'filters' => $request->only(['q', 'role', 'status']),
+            'filters' => $request->only(['q', 'role', 'status', 'month']),
+            'month' => $month,
+            'payrollRows' => $payrollRows,
+            'payrollTotals' => [
+                'salary' => (int) collect($payrollRows)->sum('salary'),
+                'salary_remaining' => (int) collect($payrollRows)->sum('salary_remaining'),
+                'salaried' => collect($payrollRows)->whereNotNull('salary')->count(),
+                'commission_due' => (int) collect($payrollRows)->sum('commission_due'),
+                'commission_pending' => (int) collect($payrollRows)->sum('commission_pending'),
+                'with_commission' => collect($payrollRows)->where('commission_due', '>', 0)->count(),
+            ],
             'activeCount' => User::query()->whereIn('user_type', self::EMPLOYEE_ROLES)->where('active', true)->count(),
             'inactiveCount' => User::query()->whereIn('user_type', self::EMPLOYEE_ROLES)->where('active', false)->count(),
         ]);
+    }
+
+    private function selectedMonth(Request $request): Carbon
+    {
+        $value = (string) $request->query('month', '');
+        if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $value)) {
+            return Carbon::createFromFormat('Y-m-d', $value.'-01')->startOfDay();
+        }
+
+        return now()->startOfMonth()->startOfDay();
+    }
+
+    /**
+     * Salary due for the month and unpaid commissions, per employee id.
+     *
+     * @param  array<int, int>  $employeeIds
+     * @return array<int, array<string, int|null>>
+     */
+    private function payrollRows(array $employeeIds, Carbon $month): array
+    {
+        if ($employeeIds === []) {
+            return [];
+        }
+
+        $profiles = EmployeeProfile::query()->whereIn('user_id', $employeeIds)->get()->keyBy('user_id');
+        $periods = EmployeePayrollPeriod::query()->whereIn('user_id', $employeeIds)
+            ->whereDate('period_start', $month->toDateString())->get()->keyBy('user_id');
+        $periodIds = $periods->pluck('id')->all();
+        $paidByPeriod = $periodIds === [] ? collect() : DB::table('employee_payroll_payments')->whereIn('period_id', $periodIds)
+            ->where('kind', 'salary')->groupBy('period_id')->pluck(DB::raw('SUM(amount)'), 'period_id');
+        $advancedByPeriod = $periodIds === [] ? collect() : FinanceStaffAdvance::query()->active()->whereIn('payroll_period_id', $periodIds)
+            ->where('advance_type', 'salary_advance')->groupBy('payroll_period_id')->pluck(DB::raw('SUM(amount)'), 'payroll_period_id');
+
+        $accrued = Commission::query()->whereIn('user_id', array_map('strval', $employeeIds))
+            ->groupBy('user_id')->pluck(DB::raw('SUM(amount)'), 'user_id');
+        $settled = FinanceCommissionSettlement::query()->whereIn('user_id', $employeeIds)
+            ->groupBy('user_id')->pluck(DB::raw('SUM(amount)'), 'user_id');
+        $pending = FinanceExpenseRequest::query()->whereIn('commission_user_id', $employeeIds)
+            ->whereIn('status', ['awaiting_finance', 'awaiting_director', 'authorized_to_pay', 'partially_paid'])
+            ->groupBy('commission_user_id')->pluck(DB::raw('SUM(amount - paid_amount)'), 'commission_user_id');
+
+        $rows = [];
+        foreach ($employeeIds as $id) {
+            $profile = $profiles->get($id);
+            $period = $periods->get($id);
+            $salary = null;
+            if ($period) {
+                $salary = (int) $period->salary_amount;
+            } elseif ($profile?->monthly_salary && $profile->salary_effective_from && $profile->salary_effective_from->copy()->startOfMonth()->lte($month)) {
+                $salary = (int) $profile->monthly_salary;
+            }
+            $salaryPaid = $period ? (int) ($paidByPeriod[$period->id] ?? 0) + (int) ($advancedByPeriod[$period->id] ?? 0) : 0;
+            $commissionPending = max(0, (int) ($pending[$id] ?? 0));
+            $commissionDue = max(0, (int) ($accrued[(string) $id] ?? $accrued[$id] ?? 0) - (int) ($settled[$id] ?? 0) - $commissionPending);
+
+            $rows[$id] = [
+                'salary' => $salary,
+                'salary_paid' => $salary === null ? 0 : min($salary, $salaryPaid),
+                'salary_remaining' => $salary === null ? 0 : max(0, $salary - $salaryPaid - (int) ($period?->carried_forward_out ?? 0)),
+                'commission_due' => $commissionDue,
+                'commission_pending' => $commissionPending,
+            ];
+        }
+
+        return $rows;
     }
 
     public function show(User $employee): View

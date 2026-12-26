@@ -14,7 +14,7 @@ class EmployeeProfile extends Model
 
     protected static function booted(): void
     {
-        static::creating(function (self $profile): void {
+        static::saving(function (self $profile): void {
             if (! $profile->tracking_id) {
                 do {
                     $profile->tracking_id = 'EMP-'.\Illuminate\Support\Str::upper(\Illuminate\Support\Str::random(12));
