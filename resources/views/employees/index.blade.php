@@ -26,7 +26,7 @@
         </div>
         <div class="ec-stats ec-stats-pay">
             <article><span>Salaires du mois</span><strong>{{ $fmt($payrollTotals['salary']) }}</strong><small>{{ $payrollTotals['salaried'] }} employé(s) avec salaire configuré</small></article>
-            <article><span>Salaires restant à verser</span><strong>{{ $fmt($payrollTotals['salary_remaining']) }}</strong><small>après versements et avances du mois</small></article>
+            <article><span>Salaires restant à verser</span><strong>{{ $fmt($payrollTotals['salary_remaining']) }}</strong><small>avances et versements déjà faits déduits</small></article>
             <article><span>Commissions à payer</span><strong>{{ $fmt($payrollTotals['commission_due']) }}</strong><small>{{ $fmt($payrollTotals['commission_earned']) }} gagnées ce mois · ventes livrées {{ $fmt($payrollTotals['sales_bonus']) }} · performance {{ $fmt($payrollTotals['performance_bonus']) }}</small></article>
             <article class="is-total"><span>Total à payer</span><strong>{{ $fmt($payrollTotals['salary_remaining'] + $payrollTotals['commission_due']) }}</strong><small>reste salaires + commissions</small></article>
         </div>
@@ -44,7 +44,14 @@
             @forelse($employees as $employee)
                 <tr><td><strong>{{ $employee->name }}</strong><small>{{ $employee->email }}</small></td><td>{{ $employee->employeeProfile?->job_title ?? 'Poste non renseigné' }}<small>{{ $employee->employeeProfile?->department ?? 'Service non renseigné' }}</small></td><td>{{ $employee->phone ?: '—' }}</td><td>{{ $roles[$employee->user_type] ?? 'Autre' }}</td><td>{{ $employee->responsibleStockLocations->pluck('name')->join(', ') ?: 'Aucune' }}</td>
                     @php $pay = isset($payrollRows[$employee->id]) ? array_merge(['salary' => null, 'salary_remaining' => 0, 'is_manager' => false, 'commission_due' => 0, 'commission_earned' => 0, 'sales_bonus' => 0, 'performance_bonus' => 0], $payrollRows[$employee->id]) : null; @endphp
-                    <td>@if($pay && $pay['salary'] !== null)<strong>{{ $fmt($pay['salary']) }}</strong><small>@if($pay['salary_remaining'] > 0)Reste {{ $fmt($pay['salary_remaining']) }}@else<span class="ec-ok">Payé</span>@endif</small>@else<span class="ec-muted">Non configuré</span>@endif</td>
+                    <td>@if($pay && $pay['salary'] !== null)<strong>{{ $fmt($pay['salary']) }}</strong><small>
+                        @if($pay['salary_remaining'] > 0)
+                            Reste {{ $fmt($pay['salary_remaining']) }}
+                            @if(($pay['salary_advanced'] ?? 0) > 0) · avance {{ $fmt($pay['salary_advanced']) }} @endif
+                        @else
+                            <span class="ec-ok">Payé</span>
+                        @endif
+                    </small>@else<span class="ec-muted">Non configuré</span>@endif</td>
                     <td>@if($pay && ($pay['is_manager'] || $pay['performance_bonus'] > 0))<strong @class(['ec-due' => $pay['commission_due'] > 0])>{{ $fmt($pay['commission_due']) }}</strong><small>
                         @if($pay['commission_earned'] === 0)
                             Aucune prime ce mois

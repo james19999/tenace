@@ -113,9 +113,17 @@ class EmployeeCrmController extends Controller
         }
 
         $profiles = EmployeeProfile::query()->whereIn('user_id', $employeeIds)->get()->keyBy('user_id');
+        // The payroll period of a month holds that month's salary, its salary
+        // advances and its bonuses.
         $periods = EmployeePayrollPeriod::query()->whereIn('user_id', $employeeIds)
             ->whereDate('period_start', $month->toDateString())->get()->keyBy('user_id');
-        $periodIds = $periods->pluck('id')->all();
+        // When the next period opens (e.g. January unlocked early after the
+        // year-end reveal), the unpaid balance is carried into it and the
+        // payments recorded there settle that balance first.
+        $nextPeriods = EmployeePayrollPeriod::query()->whereIn('user_id', $employeeIds)
+            ->whereDate('period_start', '>', $month->toDateString())
+            ->orderBy('period_start')->get()->unique('user_id')->keyBy('user_id');
+        $periodIds = $periods->pluck('id')->merge($nextPeriods->pluck('id'))->all();
         $paidByPeriod = $periodIds === [] ? collect() : DB::table('employee_payroll_payments')->whereIn('period_id', $periodIds)
             ->where('kind', 'salary')->groupBy('period_id')->pluck(DB::raw('SUM(amount)'), 'period_id');
         $advancedByPeriod = $periodIds === [] ? collect() : FinanceStaffAdvance::query()->active()->whereIn('payroll_period_id', $periodIds)
@@ -135,11 +143,29 @@ class EmployeeCrmController extends Controller
             $period = $periods->get($id);
             $salary = null;
             if ($period) {
-                $salary = (int) $period->salary_amount;
+                // The month's own salary, without balances carried in from earlier months.
+                $salary = max(0, (int) $period->salary_amount - (int) $period->carry_forward_in);
             } elseif ($profile?->monthly_salary && $profile->salary_effective_from && $profile->salary_effective_from->copy()->startOfMonth()->lte($month)) {
                 $salary = (int) $profile->monthly_salary;
             }
-            $salaryPaid = $period ? (int) ($paidByPeriod[$period->id] ?? 0) + (int) ($advancedByPeriod[$period->id] ?? 0) : 0;
+
+            // Paid = the month's salary advances + payments on its period (after
+            // the balance carried in) + payments on the next period that cover
+            // the balance carried out. A carried balance is never "paid" by itself.
+            $salaryPaid = 0;
+            $salaryAdvanced = 0;
+            $receivedOnPeriod = 0;
+            if ($period && $salary !== null) {
+                $salaryAdvanced = min($salary, (int) ($advancedByPeriod[$period->id] ?? 0));
+                $receivedOnPeriod = (int) ($paidByPeriod[$period->id] ?? 0) + (int) ($advancedByPeriod[$period->id] ?? 0);
+                $paymentsForOwn = max(0, (int) ($paidByPeriod[$period->id] ?? 0) - (int) $period->carry_forward_in);
+                $salaryPaid = min($salary, $salaryAdvanced + $paymentsForOwn);
+                $next = $nextPeriods->get($id);
+                if ((int) $period->carried_forward_out > 0 && $next) {
+                    $salaryPaid = min($salary, $salaryPaid + min((int) $period->carried_forward_out, (int) ($paidByPeriod[$next->id] ?? 0)));
+                }
+            }
+
             // Commissions = sales bonus on delivered orders (shop managers and
             // the Big Manager) + daily performance bonuses added to the salary.
             // Payroll payments cover the salary first, then these bonuses.
@@ -147,12 +173,13 @@ class EmployeeCrmController extends Controller
             $salesBonus = $manager ? (int) $bonusService->calculate($manager, $month)['amount'] : 0;
             $performanceBonus = (int) ($dailyBonuses[$id] ?? 0);
             $commissionEarned = $salesBonus + $performanceBonus;
-            $commissionPaid = $period ? min($commissionEarned, max(0, $salaryPaid - (int) $period->salary_amount)) : 0;
+            $commissionPaid = $period ? min($commissionEarned, max(0, $receivedOnPeriod - (int) $period->salary_amount)) : 0;
 
             $rows[$id] = [
                 'salary' => $salary,
-                'salary_paid' => $salary === null ? 0 : min($salary, $salaryPaid),
-                'salary_remaining' => $salary === null ? 0 : max(0, $salary - $salaryPaid - (int) ($period?->carried_forward_out ?? 0)),
+                'salary_paid' => $salaryPaid,
+                'salary_advanced' => $salaryAdvanced,
+                'salary_remaining' => $salary === null ? 0 : max(0, $salary - $salaryPaid),
                 'is_manager' => $manager !== null,
                 'sales_bonus' => $salesBonus,
                 'performance_bonus' => $performanceBonus,
