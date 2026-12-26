@@ -18,7 +18,7 @@
     @endphp
     <section class="ec-pay">
         <div class="ec-pay-head">
-            <div><h2>Ce que l’entreprise doit à l’équipe</h2><p>Salaires de {{ $month->translatedFormat('F Y') }} pour les employés dont le salaire est configuré, et commissions sur commandes livrées des responsables boutique et du manager pas encore versées.</p></div>
+            <div><h2>Ce que l’entreprise doit à l’équipe</h2><p>Salaires de {{ $month->translatedFormat('F Y') }} (payés en {{ $month->copy()->addMonthNoOverflow()->translatedFormat('F Y') }}) pour les employés dont le salaire est configuré, et commissions sur commandes livrées des responsables boutique et du manager pas encore versées.</p></div>
             <form method="GET" action="{{ route('employees.index') }}" class="ec-month">
                 @foreach(['q','role','status'] as $keep)@if(!empty($filters[$keep]))<input type="hidden" name="{{ $keep }}" value="{{ $filters[$keep] }}">@endif @endforeach
                 <label>Mois<input type="month" class="form-control" name="month" value="{{ $month->format('Y-m') }}" onchange="this.form.submit()"></label>
@@ -26,7 +26,7 @@
         </div>
         <div class="ec-stats ec-stats-pay">
             <article><span>Salaires du mois</span><strong>{{ $fmt($payrollTotals['salary']) }}</strong><small>{{ $payrollTotals['salaried'] }} employé(s) avec salaire configuré</small></article>
-            <article><span>Salaires restant à verser</span><strong>{{ $fmt($payrollTotals['salary_remaining']) }}</strong><small>avances et versements déjà faits déduits</small></article>
+            <article><span>Salaires restant à verser</span><strong>{{ $fmt($payrollTotals['salary_remaining']) }}</strong><small>avances du mois et versements de {{ $month->copy()->addMonthNoOverflow()->translatedFormat('F') }} déduits</small></article>
             <article><span>Commissions à payer</span><strong>{{ $fmt($payrollTotals['commission_due']) }}</strong><small>{{ $fmt($payrollTotals['commission_earned']) }} gagnées ce mois · ventes livrées {{ $fmt($payrollTotals['sales_bonus']) }} · performance {{ $fmt($payrollTotals['performance_bonus']) }}</small></article>
             <article class="is-total"><span>Total à payer</span><strong>{{ $fmt($payrollTotals['salary_remaining'] + $payrollTotals['commission_due']) }}</strong><small>reste salaires + commissions</small></article>
         </div>
