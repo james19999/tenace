@@ -13,7 +13,7 @@
     @php $fmt = fn ($v) => number_format((int) $v, 0, ',', ' ').' F'; @endphp
     <section class="ec-pay">
         <div class="ec-pay-head">
-            <div><h2>Ce que l’entreprise doit à l’équipe</h2><p>Salaires de {{ $month->translatedFormat('F Y') }} pour les employés dont le salaire est configuré, et commissions pas encore réglées.</p></div>
+            <div><h2>Ce que l’entreprise doit à l’équipe</h2><p>Salaires de {{ $month->translatedFormat('F Y') }} pour les employés dont le salaire est configuré, et commissions sur commandes livrées des responsables boutique et du manager pas encore versées.</p></div>
             <form method="GET" action="{{ route('employees.index') }}" class="ec-month">
                 @foreach(['q','role','status'] as $keep)@if(!empty($filters[$keep]))<input type="hidden" name="{{ $keep }}" value="{{ $filters[$keep] }}">@endif @endforeach
                 <label>Mois<input type="month" class="form-control" name="month" value="{{ $month->format('Y-m') }}" onchange="this.form.submit()"></label>
@@ -22,7 +22,7 @@
         <div class="ec-stats ec-stats-pay">
             <article><span>Salaires du mois</span><strong>{{ $fmt($payrollTotals['salary']) }}</strong><small>{{ $payrollTotals['salaried'] }} employé(s) avec salaire configuré</small></article>
             <article><span>Salaires restant à verser</span><strong>{{ $fmt($payrollTotals['salary_remaining']) }}</strong><small>après versements et avances du mois</small></article>
-            <article><span>Commissions à payer</span><strong>{{ $fmt($payrollTotals['commission_due']) }}</strong><small>{{ $payrollTotals['with_commission'] }} employé(s) concerné(s)@if($payrollTotals['commission_pending'] > 0) · {{ $fmt($payrollTotals['commission_pending']) }} déjà en validation @endif</small></article>
+            <article><span>Commissions à payer</span><strong>{{ $fmt($payrollTotals['commission_due']) }}</strong><small>primes sur commandes livrées · {{ $fmt($payrollTotals['commission_earned']) }} gagnées ce mois</small></article>
             <article class="is-total"><span>Total à payer</span><strong>{{ $fmt($payrollTotals['salary_remaining'] + $payrollTotals['commission_due']) }}</strong><small>reste salaires + commissions</small></article>
         </div>
     </section>
@@ -40,7 +40,7 @@
                 <tr><td><strong>{{ $employee->name }}</strong><small>{{ $employee->email }}</small></td><td>{{ $employee->employeeProfile?->job_title ?? 'Poste non renseigné' }}<small>{{ $employee->employeeProfile?->department ?? 'Service non renseigné' }}</small></td><td>{{ $employee->phone ?: '—' }}</td><td>{{ $roles[$employee->user_type] ?? 'Autre' }}</td><td>{{ $employee->responsibleStockLocations->pluck('name')->join(', ') ?: 'Aucune' }}</td>
                     @php $pay = $payrollRows[$employee->id] ?? null; @endphp
                     <td>@if($pay && $pay['salary'] !== null)<strong>{{ $fmt($pay['salary']) }}</strong><small>@if($pay['salary_remaining'] > 0)Reste {{ $fmt($pay['salary_remaining']) }}@else<span class="ec-ok">Payé</span>@endif</small>@else<span class="ec-muted">Non configuré</span>@endif</td>
-                    <td>@if($pay && $pay['commission_due'] > 0)<strong class="ec-due">{{ $fmt($pay['commission_due']) }}</strong>@elseif($pay && $pay['commission_pending'] > 0)<span class="ec-muted">—</span>@else<span class="ec-muted">Aucune</span>@endif @if($pay && $pay['commission_pending'] > 0)<small>{{ $fmt($pay['commission_pending']) }} en validation</small>@endif</td><td><span class="ec-status {{ $employee->active ? 'is-active' : 'is-inactive' }}">{{ $employee->active ? 'Actif' : 'Désactivé' }}</span></td><td><a class="btn btn-sm btn-outline-primary" href="{{ route('employees.show',$employee->employeeProfile->tracking_id) }}">Ouvrir le dossier</a></td></tr>
+                    <td>@if($pay && $pay['is_manager'])<strong @class(['ec-due' => $pay['commission_due'] > 0])>{{ $fmt($pay['commission_due']) }}</strong><small>@if($pay['commission_earned'] === 0)Aucune vente livrée@elseif($pay['commission_due'] === 0)<span class="ec-ok">Versée</span>@else sur {{ $fmt($pay['commission_earned']) }} gagnées @endif</small>@else<span class="ec-muted">—</span>@endif</td><td><span class="ec-status {{ $employee->active ? 'is-active' : 'is-inactive' }}">{{ $employee->active ? 'Actif' : 'Désactivé' }}</span></td><td><a class="btn btn-sm btn-outline-primary" href="{{ route('employees.show',$employee->employeeProfile->tracking_id) }}">Ouvrir le dossier</a></td></tr>
             @empty<tr><td colspan="9" class="ec-empty">Aucun employé ne correspond à cette recherche.</td></tr>@endforelse
         </tbody></table></div>
         <div class="ec-pagination">{{ $employees->onEachSide(1)->links() }}</div>

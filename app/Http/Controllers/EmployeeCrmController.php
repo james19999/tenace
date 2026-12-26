@@ -2,15 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Commission;
 use App\Models\EmployeePayrollPeriod;
 use App\Models\EmployeeProfile;
-use App\Models\FinanceCommissionSettlement;
-use App\Models\FinanceExpenseRequest;
 use App\Models\FinanceStaffAdvance;
 use App\Models\FinanceAuditEvent;
 use App\Models\User;
 use App\Models\StockLocation;
+use App\Services\EmployeeSalesBonusService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -75,9 +73,8 @@ class EmployeeCrmController extends Controller
                 'salary' => (int) collect($payrollRows)->sum('salary'),
                 'salary_remaining' => (int) collect($payrollRows)->sum('salary_remaining'),
                 'salaried' => collect($payrollRows)->whereNotNull('salary')->count(),
+                'commission_earned' => (int) collect($payrollRows)->sum('commission_earned'),
                 'commission_due' => (int) collect($payrollRows)->sum('commission_due'),
-                'commission_pending' => (int) collect($payrollRows)->sum('commission_pending'),
-                'with_commission' => collect($payrollRows)->where('commission_due', '>', 0)->count(),
             ],
             'activeCount' => User::query()->whereIn('user_type', self::EMPLOYEE_ROLES)->where('active', true)->count(),
             'inactiveCount' => User::query()->whereIn('user_type', self::EMPLOYEE_ROLES)->where('active', false)->count(),
@@ -95,7 +92,8 @@ class EmployeeCrmController extends Controller
     }
 
     /**
-     * Salary due for the month and unpaid commissions, per employee id.
+     * Salary due for the month and unpaid delivered-sales commissions of shop
+     * managers and the Big Manager, per employee id.
      *
      * @param  array<int, int>  $employeeIds
      * @return array<int, array<string, int|null>>
@@ -115,14 +113,9 @@ class EmployeeCrmController extends Controller
         $advancedByPeriod = $periodIds === [] ? collect() : FinanceStaffAdvance::query()->active()->whereIn('payroll_period_id', $periodIds)
             ->where('advance_type', 'salary_advance')->groupBy('payroll_period_id')->pluck(DB::raw('SUM(amount)'), 'payroll_period_id');
 
-        $accrued = Commission::query()->whereIn('user_id', array_map('strval', $employeeIds))
-            ->groupBy('user_id')->pluck(DB::raw('SUM(amount)'), 'user_id');
-        $settled = FinanceCommissionSettlement::query()->whereIn('user_id', $employeeIds)
-            ->groupBy('user_id')->pluck(DB::raw('SUM(amount)'), 'user_id');
-        $pending = FinanceExpenseRequest::query()->whereIn('commission_user_id', $employeeIds)
-            ->whereIn('status', ['awaiting_finance', 'awaiting_director', 'authorized_to_pay', 'partially_paid'])
-            ->groupBy('commission_user_id')->pluck(DB::raw('SUM(amount - paid_amount)'), 'commission_user_id');
-
+        $bonusService = app(EmployeeSalesBonusService::class);
+        $managers = User::query()->with('employeeProfile')->whereIn('id', $employeeIds)
+            ->where('user_type', User::ROLE_MANAGER)->get()->keyBy('id');
         $rows = [];
         foreach ($employeeIds as $id) {
             $profile = $profiles->get($id);
@@ -134,15 +127,20 @@ class EmployeeCrmController extends Controller
                 $salary = (int) $profile->monthly_salary;
             }
             $salaryPaid = $period ? (int) ($paidByPeriod[$period->id] ?? 0) + (int) ($advancedByPeriod[$period->id] ?? 0) : 0;
-            $commissionPending = max(0, (int) ($pending[$id] ?? 0));
-            $commissionDue = max(0, (int) ($accrued[(string) $id] ?? $accrued[$id] ?? 0) - (int) ($settled[$id] ?? 0) - $commissionPending);
+            // Commission = sales bonus on delivered orders, paid only to shop
+            // managers and the Big Manager, through the monthly payroll.
+            $manager = $managers->get($id);
+            $commissionEarned = $manager ? (int) $bonusService->calculate($manager, $month)['amount'] : 0;
+            $commissionPaid = $period ? min($commissionEarned, max(0, $salaryPaid - (int) $period->salary_amount)) : 0;
 
             $rows[$id] = [
                 'salary' => $salary,
                 'salary_paid' => $salary === null ? 0 : min($salary, $salaryPaid),
                 'salary_remaining' => $salary === null ? 0 : max(0, $salary - $salaryPaid - (int) ($period?->carried_forward_out ?? 0)),
-                'commission_due' => $commissionDue,
-                'commission_pending' => $commissionPending,
+                'is_manager' => $manager !== null,
+                'commission_earned' => $commissionEarned,
+                'commission_paid' => $commissionPaid,
+                'commission_due' => max(0, $commissionEarned - $commissionPaid),
             ];
         }
 
