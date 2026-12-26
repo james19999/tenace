@@ -10,7 +10,12 @@
     @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
     <section class="ec-stats"><article><span>Employés actifs</span><strong>{{ number_format($activeCount) }}</strong></article><article><span>Comptes désactivés</span><strong>{{ number_format($inactiveCount) }}</strong></article><article><span>Résultats affichés</span><strong>{{ $employees->total() }}</strong></article></section>
 
-    @php $fmt = fn ($v) => number_format((int) $v, 0, ',', ' ').' F'; @endphp
+    @php
+        $fmt = fn ($v) => number_format((int) $v, 0, ',', ' ').' F';
+        $payrollTotals = array_merge(['salary' => 0, 'salary_remaining' => 0, 'salaried' => 0, 'commission_due' => 0, 'commission_earned' => 0], $payrollTotals ?? []);
+        $payrollRows = $payrollRows ?? [];
+        $month = $month ?? now()->startOfMonth();
+    @endphp
     <section class="ec-pay">
         <div class="ec-pay-head">
             <div><h2>Ce que l’entreprise doit à l’équipe</h2><p>Salaires de {{ $month->translatedFormat('F Y') }} pour les employés dont le salaire est configuré, et commissions sur commandes livrées des responsables boutique et du manager pas encore versées.</p></div>
@@ -38,9 +43,17 @@
         <div class="table-responsive"><table class="table ec-table"><thead><tr><th>Employé</th><th>Poste / service</th><th>Téléphone</th><th>Rôle du compte</th><th>Boutique confiée</th><th>Salaire {{ $month->translatedFormat('M Y') }}</th><th>Commissions à payer</th><th>État</th><th></th></tr></thead><tbody>
             @forelse($employees as $employee)
                 <tr><td><strong>{{ $employee->name }}</strong><small>{{ $employee->email }}</small></td><td>{{ $employee->employeeProfile?->job_title ?? 'Poste non renseigné' }}<small>{{ $employee->employeeProfile?->department ?? 'Service non renseigné' }}</small></td><td>{{ $employee->phone ?: '—' }}</td><td>{{ $roles[$employee->user_type] ?? 'Autre' }}</td><td>{{ $employee->responsibleStockLocations->pluck('name')->join(', ') ?: 'Aucune' }}</td>
-                    @php $pay = $payrollRows[$employee->id] ?? null; @endphp
+                    @php $pay = isset($payrollRows[$employee->id]) ? array_merge(['salary' => null, 'salary_remaining' => 0, 'is_manager' => false, 'commission_due' => 0, 'commission_earned' => 0], $payrollRows[$employee->id]) : null; @endphp
                     <td>@if($pay && $pay['salary'] !== null)<strong>{{ $fmt($pay['salary']) }}</strong><small>@if($pay['salary_remaining'] > 0)Reste {{ $fmt($pay['salary_remaining']) }}@else<span class="ec-ok">Payé</span>@endif</small>@else<span class="ec-muted">Non configuré</span>@endif</td>
-                    <td>@if($pay && $pay['is_manager'])<strong @class(['ec-due' => $pay['commission_due'] > 0])>{{ $fmt($pay['commission_due']) }}</strong><small>@if($pay['commission_earned'] === 0)Aucune vente livrée@elseif($pay['commission_due'] === 0)<span class="ec-ok">Versée</span>@else sur {{ $fmt($pay['commission_earned']) }} gagnées @endif</small>@else<span class="ec-muted">—</span>@endif</td><td><span class="ec-status {{ $employee->active ? 'is-active' : 'is-inactive' }}">{{ $employee->active ? 'Actif' : 'Désactivé' }}</span></td><td><a class="btn btn-sm btn-outline-primary" href="{{ route('employees.show',$employee->employeeProfile->tracking_id) }}">Ouvrir le dossier</a></td></tr>
+                    <td>@if($pay && $pay['is_manager'])<strong @class(['ec-due' => $pay['commission_due'] > 0])>{{ $fmt($pay['commission_due']) }}</strong><small>
+                        @if($pay['commission_earned'] === 0)
+                            Aucune vente livrée
+                        @elseif($pay['commission_due'] === 0)
+                            <span class="ec-ok">Versée</span>
+                        @else
+                            sur {{ $fmt($pay['commission_earned']) }} gagnées
+                        @endif
+                    </small>@else<span class="ec-muted">—</span>@endif</td><td><span class="ec-status {{ $employee->active ? 'is-active' : 'is-inactive' }}">{{ $employee->active ? 'Actif' : 'Désactivé' }}</span></td><td><a class="btn btn-sm btn-outline-primary" href="{{ route('employees.show',$employee->employeeProfile->tracking_id) }}">Ouvrir le dossier</a></td></tr>
             @empty<tr><td colspan="9" class="ec-empty">Aucun employé ne correspond à cette recherche.</td></tr>@endforelse
         </tbody></table></div>
         <div class="ec-pagination">{{ $employees->onEachSide(1)->links() }}</div>
