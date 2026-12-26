@@ -18,6 +18,12 @@ use Illuminate\View\View;
 
 class EmployeeCrmController extends Controller
 {
+    /**
+     * Roles left out of the employee files list (couriers take no salary for
+     * now). Their files still open by direct link.
+     */
+    private const LIST_HIDDEN_ROLES = [User::ROLE_LIVREUR];
+
     private const EMPLOYEE_ROLES = [
         User::ROLE_ADMIN,
         User::ROLE_CALL_CENTER,
@@ -35,7 +41,7 @@ class EmployeeCrmController extends Controller
 
     public function index(Request $request): View
     {
-        $query = User::query()->with(['employeeProfile', 'primaryStockLocation:id,name', 'responsibleStockLocations:id,name,responsible_user_id'])->whereIn('user_type', self::EMPLOYEE_ROLES)
+        $query = User::query()->with(['employeeProfile', 'primaryStockLocation:id,name', 'responsibleStockLocations:id,name,responsible_user_id'])->whereIn('user_type', $this->listedRoles())
             ->when($request->filled('role'), fn ($users) => $users->where('user_type', (string) $request->query('role')))
             ->when($request->query('status') === 'active', fn ($users) => $users->where('active', true))
             ->when($request->query('status') === 'inactive', fn ($users) => $users->where('active', false))
@@ -65,7 +71,7 @@ class EmployeeCrmController extends Controller
 
         return view('employees.index', [
             'employees' => $employees,
-            'roles' => $this->roleLabels(),
+            'roles' => array_intersect_key($this->roleLabels(), array_flip($this->listedRoles())),
             'filters' => $request->only(['q', 'role', 'status', 'month']),
             'month' => $month,
             'payrollRows' => $payrollRows,
@@ -76,8 +82,8 @@ class EmployeeCrmController extends Controller
                 'commission_earned' => (int) collect($payrollRows)->sum('commission_earned'),
                 'commission_due' => (int) collect($payrollRows)->sum('commission_due'),
             ],
-            'activeCount' => User::query()->whereIn('user_type', self::EMPLOYEE_ROLES)->where('active', true)->count(),
-            'inactiveCount' => User::query()->whereIn('user_type', self::EMPLOYEE_ROLES)->where('active', false)->count(),
+            'activeCount' => User::query()->whereIn('user_type', $this->listedRoles())->where('active', true)->count(),
+            'inactiveCount' => User::query()->whereIn('user_type', $this->listedRoles())->where('active', false)->count(),
         ]);
     }
 
@@ -226,6 +232,12 @@ class EmployeeCrmController extends Controller
     private function ensureEmployee(User $user): void
     {
         abort_unless(in_array($user->user_type, self::EMPLOYEE_ROLES, true), 404);
+    }
+
+    /** @return array<int, string> */
+    private function listedRoles(): array
+    {
+        return array_values(array_diff(self::EMPLOYEE_ROLES, self::LIST_HIDDEN_ROLES));
     }
 
     private function roleLabels(): array
