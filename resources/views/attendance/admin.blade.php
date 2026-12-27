@@ -15,6 +15,18 @@
         'not_mobile' => 'Pas depuis un téléphone',
         'order_mode' => 'Mode commande',
     ];
+    $tabs = [
+        'jour' => ['Jour', 'today'],
+        'refus' => ['Refus et mode commande', 'gpp_bad'],
+        'valider' => ['À valider', 'task_alt'],
+        'mois' => ['Bilan du mois', 'emoji_events'],
+        'conges' => ['Congés et dimanches', 'beach_access'],
+        'reglages' => ['Réglages', 'settings'],
+    ];
+    $tab = array_key_exists((string) request('tab'), $tabs) ? (string) request('tab') : 'jour';
+    $tabUrl = fn (string $key) => route('attendance.admin', ['tab' => $key, 'date' => $date->toDateString(), 'month' => $month->format('Y-m')]);
+    $pendingCount = $pendingOvertime->count() + $pendingPermissions->count();
+    $refusedCount = $attempts->where('kind', '!=', 'order_mode')->count();
     $present = $days->filter(fn ($d) => $d->check_in_at)->count();
     $late = $days->filter(fn ($d) => $d->late_minutes > $settings->late_tolerance_minutes)->count();
 @endphp
@@ -25,26 +37,36 @@
             <h1>Pointage des employés</h1>
             <p>Arrivées et départs vérifiés par GPS, au lieu de travail, depuis le téléphone.</p>
         </div>
+        @if (in_array($tab, ['jour', 'refus'], true))
         <form method="GET" action="{{ route('attendance.admin') }}">
+            <input type="hidden" name="tab" value="{{ $tab }}">
+            <input type="hidden" name="month" value="{{ $month->format('Y-m') }}">
             <label>Jour <input class="form-control" type="date" name="date" value="{{ $date->toDateString() }}" max="{{ now($tz)->toDateString() }}" onchange="this.form.submit()"></label>
         </form>
+        @endif
     </header>
 
-    <nav class="att-nav" aria-label="Sections">
-        <a href="#jour">Jour</a>
-        <a href="#a-valider">À valider @if($pendingOvertime->count() + $pendingPermissions->count())<b>{{ $pendingOvertime->count() + $pendingPermissions->count() }}</b>@endif</a>
-        <a href="#mois">Bilan du mois</a>
-        <a href="#conges">Congés et dimanches</a>
-        <a href="#reglages">Réglages</a>
+    <nav class="att-tabs" role="tablist" aria-label="Sections de la présence">
+        @foreach ($tabs as $key => [$label, $icon])
+            <a href="{{ $tabUrl($key) }}" role="tab" aria-selected="{{ $tab === $key ? 'true' : 'false' }}" class="{{ $tab === $key ? 'is-active' : '' }}">
+                <span class="material-icons" aria-hidden="true">{{ $icon }}</span>{{ $label }}
+                @if ($key === 'valider' && $pendingCount)<b>{{ $pendingCount }}</b>@endif
+                @if ($key === 'refus' && $refusedCount)<b class="is-soft">{{ $refusedCount }}</b>@endif
+            </a>
+        @endforeach
     </nav>
 
     @if (session('success'))<p class="att-flash">{{ session('success') }}</p>@endif
     @if ($errors->any())<p class="att-flash att-flash-error">{{ $errors->first() }}</p>@endif
 
+    @if ($pendingCount && $tab !== 'valider')
+        <p class="att-flash att-flash-warn"><a href="{{ $tabUrl('valider') }}">{{ $pendingCount }} élément{{ $pendingCount > 1 ? 's' : '' }} à valider</a> (heures sup ou permissions).</p>
+    @endif
     @unless ($settings->enabled)
         <p class="att-flash att-flash-warn"><b>Le pointage est désactivé.</b> Personne n’est obligé de pointer tant que tu ne l’actives pas dans les réglages ci-dessous.</p>
     @endunless
 
+    @if ($tab === 'jour')
     <section class="att-stats">
         <article><span>Employés concernés</span><strong>{{ $employees->count() }}</strong></article>
         <article><span>Présents</span><strong>{{ $present }}</strong></article>
@@ -110,6 +132,9 @@
         </div>
     </section>
 
+    @endif
+
+    @if ($tab === 'valider')
     <section class="att-panel" id="a-valider">
         <h2>À valider</h2>
         <h3>Heures supplémentaires</h3>
@@ -138,10 +163,14 @@
         @endforelse
     </section>
 
+    @endif
+
+    @if ($tab === 'mois')
     <section class="att-panel" id="mois">
         <div class="att-panel-head">
             <h2>Bilan de {{ $month->translatedFormat('F Y') }}</h2>
-            <form method="GET" action="{{ route('attendance.admin') }}#mois">
+            <form method="GET" action="{{ route('attendance.admin') }}">
+                <input type="hidden" name="tab" value="mois">
                 <input type="hidden" name="date" value="{{ $date->toDateString() }}">
                 <label>Mois <input class="form-control" type="month" name="month" value="{{ $month->format('Y-m') }}" max="{{ now($tz)->format('Y-m') }}" onchange="this.form.submit()"></label>
             </form>
@@ -196,6 +225,9 @@
         </div>
     </section>
 
+    @endif
+
+    @if ($tab === 'conges')
     <section class="att-panel" id="conges">
         <h2>Congés payés et dimanches ouverts</h2>
         <div class="att-two">
@@ -238,8 +270,11 @@
         </div>
     </section>
 
+    @endif
+
+    @if ($tab === 'refus')
     <section class="att-panel">
-        <h2>Tentatives refusées et mode commande</h2>
+        <h2>Tentatives refusées et mode commande · {{ $date->translatedFormat('d F Y') }}</h2>
         <p class="att-muted">Chaque refus est gardé avec la distance au lieu de travail. En mode commande, on compte les commandes réellement créées ensuite dans la journée.</p>
         <div class="table-responsive">
             <table class="table att-table">
@@ -274,6 +309,9 @@
         </div>
     </section>
 
+    @endif
+
+    @if ($tab === 'reglages')
     <section class="att-panel" id="reglages">
         <h2>Réglages du pointage</h2>
         <form method="POST" action="{{ route('attendance.admin.settings') }}" class="att-settings">
@@ -292,6 +330,7 @@
             <div class="att-wide"><button type="submit" class="btn btn-primary">Enregistrer les réglages</button></div>
         </form>
     </section>
+    @endif
 </div>
 
 <style>
@@ -313,6 +352,14 @@
 .att-panel h3{margin:16px 0 8px;font-size:15px;font-weight:800}
 .att-panel-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .att-panel-head label{font-size:13px;font-weight:700}
+.att-tabs{display:flex;gap:4px;overflow-x:auto;margin-bottom:16px;border-bottom:2px solid color-mix(in srgb,var(--app-text) 12%,transparent);scrollbar-width:thin}
+.att-tabs a{display:inline-flex;align-items:center;gap:6px;flex:none;padding:10px 14px;margin-bottom:-2px;border-bottom:3px solid transparent;color:var(--app-muted);font-size:14px;font-weight:750;text-decoration:none;white-space:nowrap}
+.att-tabs a .material-icons{font-size:18px}
+.att-tabs a:hover{color:var(--app-text)}
+.att-tabs a.is-active{color:var(--app-primary);border-bottom-color:var(--app-primary)}
+.att-tabs b{padding:0 7px;border-radius:999px;background:#b42318;color:#fff;font-size:11px;line-height:18px}
+.att-tabs b.is-soft{background:color-mix(in srgb,var(--app-text) 18%,transparent);color:var(--app-text)}
+.att-flash a{font-weight:800;color:inherit;text-decoration:underline}
 .att-nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
 .att-nav a{padding:6px 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--app-text) 18%,transparent);color:var(--app-text);font-size:13px;font-weight:700;text-decoration:none}
 .att-nav b{margin-left:4px;padding:0 7px;border-radius:999px;background:#b42318;color:#fff;font-size:11px}

@@ -268,7 +268,7 @@ class AttendanceController extends Controller
             'created_at' => now(),
         ]);
 
-        return redirect()->route('attendance.admin')->with('success', 'Réglages du pointage enregistrés.');
+        return redirect()->route('attendance.admin', ['tab' => 'reglages'])->with('success', 'Réglages du pointage enregistrés.');
     }
 
     public function decideOvertime(Request $request, AttendanceDay $day): RedirectResponse
@@ -384,7 +384,7 @@ class AttendanceController extends Controller
             }
         });
 
-        return redirect()->route('attendance.admin', ['month' => $month->format('Y-m')])
+        return redirect()->route('attendance.admin', ['tab' => 'mois', 'month' => $month->format('Y-m')])
             ->with('success', $winners->count() > 1
                 ? 'Prix enregistré : '.$winners->count().' gagnants à égalité, '.number_format($share, 0, ',', ' ').' F chacun, ajoutés à leur salaire du mois.'
                 : 'Prix enregistré pour '.$winners->first()['user']->name.', ajouté à son salaire du mois.');
