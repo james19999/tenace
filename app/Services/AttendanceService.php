@@ -414,4 +414,21 @@ class AttendanceService
             ->whereIn('user_type', [...self::DEFAULT_ROLES, ...self::OPTIONAL_ROLES])
             ->with('employeeProfile')->orderBy('name')->get();
     }
+
+    /** Tells the DG, in the app, that something waits for validation. */
+    public function notifyDirectors(string $title, string $message, string $icon = 'task_alt'): void
+    {
+        $directors = User::query()->where('user_type', User::ROLE_ADMIN)->where('active', true)->get();
+        if ($directors->isEmpty()) {
+            return;
+        }
+
+        \Illuminate\Support\Facades\Notification::send($directors, new \App\Notifications\AttendanceNotification(
+            $title,
+            $message,
+            route('attendance.admin', ['tab' => 'valider']),
+            $icon,
+            'to_validate',
+        ));
+    }
 }

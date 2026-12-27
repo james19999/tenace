@@ -204,6 +204,7 @@ class CustomerServiceNotifications extends Component
             StorefrontOrderNotification::class,
             CanceledOrderNotification::class,
             CourierCancellationRequestNotification::class,
+            \App\Notifications\AttendanceNotification::class,
         ];
     }
 

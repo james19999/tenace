@@ -81,6 +81,12 @@ class AttendanceController extends Controller
         }
 
         AttendanceLatePermission::query()->create($data + ['user_id' => $user->id, 'status' => 'pending']);
+        $this->attendance->notifyDirectors(
+            'Permission de retard à valider',
+            $user->name.' demande à arriver au plus tard à '.$data['arrive_by'].' le '
+                .Carbon::parse($data['work_date'])->format('d/m/Y').' : « '.\Illuminate\Support\Str::limit($data['reason'], 120).' ».',
+            'schedule',
+        );
 
         return back()->with('attendance_notice', 'Demande de permission envoyée au DG. Tant qu’elle n’est pas acceptée, un retard reste compté.');
     }
@@ -139,6 +145,12 @@ class AttendanceController extends Controller
         $message = 'Départ pointé à '.$this->time($day->check_out_at).'.';
         if ($day->overtime_minutes > 0) {
             $message .= ' '.$this->duration($day->overtime_minutes).' après l’heure de fin, en attente de validation par le DG.';
+            $this->attendance->notifyDirectors(
+                'Heures supplémentaires à valider',
+                $user->name.' a pointé son départ à '.$this->time($day->check_out_at).', soit '
+                    .$this->duration($day->overtime_minutes).' après '.$this->attendance->settings()->work_end.'.',
+                'more_time',
+            );
         }
 
         return response()->json(['ok' => true, 'message' => $message]);
