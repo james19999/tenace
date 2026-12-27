@@ -37,6 +37,7 @@ class Kernel extends HttpKernel
             \App\Http\Middleware\VerifyCsrfToken::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
             \App\Http\Middleware\RequireCourierLocationSharing::class,
+            \App\Http\Middleware\RequireAttendanceCheckIn::class,
         ],
 
         'api' => [

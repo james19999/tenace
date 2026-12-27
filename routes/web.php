@@ -188,6 +188,14 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/{run}/bon', [CourierConsignmentController::class, 'receipt'])->name('receipt');
     });
 
+    // Pointage (présence) des employés
+    Route::get('/pointage', [\App\Http\Controllers\AttendanceController::class, 'show'])->name('attendance.check-in');
+    Route::post('/pointage/arrivee', [\App\Http\Controllers\AttendanceController::class, 'checkIn'])->middleware('throttle:12,1')->name('attendance.check-in.store');
+    Route::post('/pointage/depart', [\App\Http\Controllers\AttendanceController::class, 'checkOut'])->middleware('throttle:12,1')->name('attendance.check-out.store');
+    Route::post('/pointage/mode-commande', [\App\Http\Controllers\AttendanceController::class, 'startOrderMode'])->middleware('throttle:12,1')->name('attendance.order-mode.start');
+    Route::post('/pointage/permission', [\App\Http\Controllers\AttendanceController::class, 'requestPermission'])->middleware('throttle:10,1')->name('attendance.permission.store');
+    Route::post('/pointage/mode-commande/quitter', [\App\Http\Controllers\AttendanceController::class, 'stopOrderMode'])->name('attendance.order-mode.stop');
+
     Route::get('/mon-compte/parametres', [\App\Http\Controllers\AccountSettingsController::class, 'edit'])->name('account.settings');
     Route::put('/mon-compte/parametres/coordonnees', [\App\Http\Controllers\AccountSettingsController::class, 'updateProfile'])->name('account.settings.profile.update');
     Route::put('/mon-compte/parametres/mot-de-passe', [\App\Http\Controllers\AccountSettingsController::class, 'updatePassword'])->name('account.settings.password.update');
@@ -360,6 +368,15 @@ Route::middleware(['auth'])->group(function () {
         Route::get('livreurs/{user}/documents/{document}', [LivreurController::class, 'showCourierDocument'])->name('livreurs.documents.show');
         Route::get('user/admin/list', [LivreurController::class, 'user_admin_list'])->name('useradminlist');
         Route::get('user/show/{id}', [LivreurController::class, 'user_show'])->name('user-show');
+        Route::get('/presence', [\App\Http\Controllers\AttendanceController::class, 'adminIndex'])->name('attendance.admin');
+        Route::post('/presence/heures-sup/{day}', [\App\Http\Controllers\AttendanceController::class, 'decideOvertime'])->whereNumber('day')->name('attendance.admin.overtime');
+        Route::post('/presence/permissions/{permission}', [\App\Http\Controllers\AttendanceController::class, 'decidePermission'])->whereNumber('permission')->name('attendance.admin.permission');
+        Route::post('/presence/conges', [\App\Http\Controllers\AttendanceController::class, 'storeLeave'])->name('attendance.admin.leaves.store');
+        Route::delete('/presence/conges/{leave}', [\App\Http\Controllers\AttendanceController::class, 'destroyLeave'])->whereNumber('leave')->name('attendance.admin.leaves.destroy');
+        Route::post('/presence/dimanches', [\App\Http\Controllers\AttendanceController::class, 'storeSunday'])->name('attendance.admin.sundays.store');
+        Route::delete('/presence/dimanches/{sunday}', [\App\Http\Controllers\AttendanceController::class, 'destroySunday'])->whereNumber('sunday')->name('attendance.admin.sundays.destroy');
+        Route::post('/presence/prix-du-mois', [\App\Http\Controllers\AttendanceController::class, 'saveAward'])->name('attendance.admin.award');
+        Route::put('/presence/reglages', [\App\Http\Controllers\AttendanceController::class, 'updateSettings'])->name('attendance.admin.settings');
         Route::get('/personnel', [\App\Http\Controllers\EmployeeCrmController::class, 'index'])->name('employees.index');
         Route::get('/personnel/{employee}', [\App\Http\Controllers\EmployeeCrmController::class, 'show'])->where('employee', 'EMP-[A-Z0-9]{12}')->name('employees.show');
         Route::get('/personnel/{employee}/modifier', [\App\Http\Controllers\EmployeeCrmController::class, 'edit'])->where('employee', 'EMP-[A-Z0-9]{12}')->name('employees.edit');

@@ -8,9 +8,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class EmployeeProfile extends Model
 {
-    protected $fillable = ['user_id', 'tracking_id', 'job_title', 'department', 'hired_on', 'monthly_salary', 'salary_effective_from', 'work_site', 'notes'];
+    protected $fillable = ['user_id', 'tracking_id', 'job_title', 'department', 'hired_on', 'monthly_salary', 'salary_effective_from', 'attendance_required', 'work_site', 'notes'];
 
-    protected $casts = ['hired_on' => 'date', 'monthly_salary' => 'integer', 'salary_effective_from' => 'date'];
+    protected $casts = ['hired_on' => 'date', 'monthly_salary' => 'integer', 'salary_effective_from' => 'date', 'attendance_required' => 'boolean'];
 
     protected static function booted(): void
     {

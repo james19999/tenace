@@ -17,6 +17,15 @@
             <label>Poste<input class="form-control" name="job_title" value="{{ old('job_title',$employee->employeeProfile?->job_title) }}" placeholder="Ex. Responsable boutique" maxlength="120"></label>
             <label>Service<input class="form-control" name="department" value="{{ old('department',$employee->employeeProfile?->department) }}" placeholder="Ex. Vente" maxlength="120"></label>
             <label>Date d’arrivée<input class="form-control" type="date" name="hired_on" value="{{ old('hired_on',$employee->employeeProfile?->hired_on?->format('Y-m-d')) }}" max="{{ today()->toDateString() }}"></label>
+            @if(!$employee->isAdmin() && $employee->user_type !== \App\Models\User::ROLE_LIVREUR)
+                @php($attendanceValue = old('attendance_required', $employee->employeeProfile?->attendance_required === null ? 'default' : ($employee->employeeProfile->attendance_required ? '1' : '0')))
+                @php($attendanceDefault = in_array($employee->user_type, \App\Services\AttendanceService::DEFAULT_ROLES, true))
+                <label>Soumis au pointage<select class="form-control" name="attendance_required">
+                    <option value="default" @selected($attendanceValue === 'default')>Selon le rôle ({{ $attendanceDefault ? 'oui' : 'non' }})</option>
+                    <option value="1" @selected($attendanceValue === '1')>Oui, doit pointer</option>
+                    <option value="0" @selected($attendanceValue === '0')>Non, dispensé</option>
+                </select><small>Arrivée et départ pointés par GPS depuis le téléphone.</small></label>
+            @endif
             <label>Lieu de travail<input class="form-control" name="work_site" value="{{ old('work_site',$employee->employeeProfile?->work_site) }}" placeholder="Ex. Boutique Djagblé" maxlength="160"></label>
             @if(!$employee->isAdmin())<label>Boutique de rattachement<select class="form-control" name="primary_stock_location_id" required><option value="">Choisir une boutique</option>@foreach($shopLocations as $location)<option value="{{ $location->id }}" @selected((string)old('primary_stock_location_id',$employee->primary_stock_location_id)===(string)$location->id)>{{ $location->name }}</option>@endforeach</select><small>Les boutiques grossistes ne sont pas proposées ici.</small></label>@endif
             <label class="ec-wide">Note interne<textarea class="form-control" name="notes" rows="4" maxlength="3000" placeholder="Information utile pour le suivi de cet employé">{{ old('notes',$employee->employeeProfile?->notes) }}</textarea></label>

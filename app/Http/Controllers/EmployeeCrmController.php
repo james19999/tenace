@@ -137,6 +137,12 @@ class EmployeeCrmController extends Controller
             ->whereBetween('bonus_date', [$month->copy()->startOfMonth()->toDateString(), $month->copy()->endOfMonth()->toDateString()])
             ->groupBy('employee_id')->pluck(DB::raw('SUM(amount)'), 'employee_id');
 
+        // Lateness, absences, validated overtime and the attendance prize change the month's salary.
+        $attendance = app(\App\Services\AttendanceService::class);
+        $attendanceRows = $attendance->settings()->enabled_since
+            ? $attendance->monthSummaries(User::query()->with('employeeProfile')->whereIn('id', $employeeIds)->get(), $month)
+            : [];
+
         $rows = [];
         foreach ($employeeIds as $id) {
             $profile = $profiles->get($id);
@@ -147,6 +153,15 @@ class EmployeeCrmController extends Controller
                 $salary = max(0, (int) $period->salary_amount - (int) $period->carry_forward_in);
             } elseif ($profile?->monthly_salary && $profile->salary_effective_from && $profile->salary_effective_from->copy()->startOfMonth()->lte($month)) {
                 $salary = (int) $profile->monthly_salary;
+            }
+
+            $presence = $attendanceRows[$id] ?? null;
+            $presenceAdjustment = $presence && $presence['subject'] ? (int) $presence['adjustment'] : 0;
+            $baseSalary = $salary;
+            if ($salary !== null) {
+                $salary = max(0, $salary + $presenceAdjustment);
+            } elseif ($presenceAdjustment > 0) {
+                $salary = $presenceAdjustment;
             }
 
             $paymentPeriod = $paymentPeriods->get($id);
@@ -165,6 +180,9 @@ class EmployeeCrmController extends Controller
 
             $rows[$id] = [
                 'salary' => $salary,
+                'base_salary' => $baseSalary,
+                'presence_adjustment' => $presenceAdjustment,
+                'presence' => $presence && $presence['subject'] ? $presence : null,
                 'salary_paid' => $salaryPaid,
                 'salary_advanced' => $salaryAdvanced,
                 'salary_remaining' => $salary === null ? 0 : max(0, $salary - $salaryPaid),
@@ -215,6 +233,7 @@ class EmployeeCrmController extends Controller
             'hired_on' => ['nullable', 'date', 'before_or_equal:today'],
             'monthly_salary' => ['nullable', 'integer', 'min:1', 'max:1000000000'],
             'salary_effective_from' => ['nullable', 'required_with:monthly_salary', 'date_format:Y-m'],
+            'attendance_required' => ['nullable', Rule::in(['default', '1', '0'])],
             'work_site' => ['nullable', 'string', 'max:160'],
             'notes' => ['nullable', 'string', 'max:3000'],
             'primary_stock_location_id' => [Rule::requiredIf(! $employee->isAdmin()), 'nullable', 'integer', Rule::exists('stock_locations', 'id')->where(fn ($query) => $query->where('type', 'shop')->where('is_active', true)->whereRaw('LOWER(name) NOT LIKE ?', ['%grossiste%'])->whereRaw('LOWER(code) NOT LIKE ?', ['%grossiste%']))],
@@ -234,6 +253,13 @@ class EmployeeCrmController extends Controller
         $profile->fill(collect($data)->only([
             'job_title', 'department', 'hired_on', 'monthly_salary', 'salary_effective_from', 'work_site', 'notes',
         ])->all());
+        if (array_key_exists('attendance_required', $data)) {
+            $profile->attendance_required = match ($data['attendance_required']) {
+                '1' => true,
+                '0' => false,
+                default => null,
+            };
+        }
         $profile->save();
 
         $salaryAfter = [

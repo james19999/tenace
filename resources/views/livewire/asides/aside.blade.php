@@ -370,6 +370,13 @@
                 </li>
 
                 <li>
+                    <a href="{{ route('attendance.admin') }}" class="{{ $active('attendance.admin') }}">
+                        <span class="icon material-icons">fact_check</span>
+                        <span class="text">Présence</span>
+                    </a>
+                </li>
+
+                <li>
                     <a href="{{ route('livrable') }}" class="{{ $active('livrable') }}">
                         <span class="icon material-icons">bike_scooter
                         </span>

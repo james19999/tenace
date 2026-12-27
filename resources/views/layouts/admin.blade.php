@@ -371,6 +371,9 @@
                 @if (auth()->user()?->user_type === 'LVS' && auth()->user()?->active)
                     @include('livreurs.partials.location-sharing')
                 @endif
+                @auth
+                    @include('attendance.partials.bar')
+                @endauth
                 @yield('content')
 
             </div>

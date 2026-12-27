@@ -41,6 +41,7 @@
     @endif
 
     @if($activePage==='payroll')
+    @include('attendance.partials.my-month')
     <section class="ess-summary" aria-label="Résumé de ta situation">
         <article class="ess-summary-salary"><span class="ess-summary-icon material-icons" aria-hidden="true">payments</span><div>
             <span>{{ $hasSalesBonus ? 'Salaire + prime disponible ce mois · report inclus' : 'Salaire disponible ce mois · report inclus' }}</span>
